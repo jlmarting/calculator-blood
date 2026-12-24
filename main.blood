@@ -4,10 +4,10 @@
 /// pinta lo que `calc.blood` produce; toda la aritmética vive en la máquina de estados y se
 /// prueba sin abrir terminal.
 ///
-/// Por qué TUI y no ventana nativa: `pkg/ui` no se puede enlazar como dependencia externa en
-/// Linux —el compilador prohíbe asm en el C de paquetes externos y `pkg/ui` declara sus
-/// bibliotecas con asm GNU—; `pkg/tui` es Blood puro y no trae C. El caso completo está en la
-/// píldora LEARN 125 del vault.
+/// Por qué TUI y no ventana nativa: hoy `pkg/ui` no se puede enlazar como dependencia externa
+/// en Linux —el compilador compila el C de un paquete externo con `-fno-gnu-inline-asm` y
+/// `pkg/ui` declara sus bibliotecas Linux con asm GNU—. `pkg/tui` es Blood puro y no trae C.
+/// Si esa restricción se levanta, esta misma máquina de estados sirve para `ui.app.run`.
 namespace calculadora
 
 /// Mensajes de la interfaz. Cada tecla y cada clic producen uno de estos, y `apply` es el

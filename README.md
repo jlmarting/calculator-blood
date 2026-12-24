@@ -30,7 +30,8 @@ El manifiesto trae `tui` con `caps: [.Env]`, `allow_ffi` y el `Grant` de `termin
 
 ## Por qué TUI y no ventana nativa
 
-El camino natural era `pkg/ui` (`ui.app.run`). No se puede consumir como dependencia externa en
-Linux: el compilador compila el C de paquetes externos con `-fno-gnu-inline-asm`, y
-`pkg/ui/linux/ui_linux.h` declara sus bibliotecas opcionales con asm GNU (`.deplibs`). Falla el
-enlace con `0.0.22` y con `0.0.19`. Queda como propuesta en el vault y como issue para upstream.
+El camino natural era `pkg/ui` (`ui.app.run`). Hoy no se puede consumir como dependencia externa
+en Linux: el compilador compila el C de paquetes externos con `-fno-gnu-inline-asm`, y
+`pkg/ui/linux/ui_linux.h` declara sus bibliotecas opcionales con asm GNU (`.deplibs`), así que el
+enlace falla. Reproducido con `0.0.22` y con `0.0.19`; seguimiento público en
+https://github.com/anomalyco/blood/issues/229.
