@@ -1,53 +1,53 @@
-/// Calculadora de escritorio en Blood, con ventana de terminal sobre `pkg/tui`.
+/// A desktop calculator in Blood, drawn as a terminal window with `pkg/tui`.
 ///
-/// Didáctico: la ventana **no calcula nada**. Traduce ratón y teclado a los mismos `Msg` y
-/// pinta lo que `calc.blood` produce; toda la aritmética vive en la máquina de estados y se
-/// prueba sin abrir terminal.
+/// Didactic: the window **never computes**. It maps mouse and keyboard to the same `Msg`
+/// values and paints whatever `calc.blood` produces; all arithmetic lives in the state machine
+/// and is tested without a terminal.
 ///
-/// Por qué TUI y no ventana nativa: hoy `pkg/ui` no se puede enlazar como dependencia externa
-/// en Linux —el compilador compila el C de un paquete externo con `-fno-gnu-inline-asm` y
-/// `pkg/ui` declara sus bibliotecas Linux con asm GNU—. `pkg/tui` es Blood puro y no trae C.
-/// Si esa restricción se levanta, esta misma máquina de estados sirve para `ui.app.run`.
+/// Why a TUI and not a native window: today `pkg/ui` cannot be linked as an external dependency
+/// on Linux — the compiler builds external package C with `-fno-gnu-inline-asm`, while `pkg/ui`
+/// declares its Linux libraries with GNU asm. `pkg/tui` is pure Blood and ships no C.
+/// If that restriction is lifted, this same state machine works behind `ui.app.run`.
 namespace calculadora
 
-/// Mensajes de la interfaz. Cada tecla y cada clic producen uno de estos, y `apply` es el
-/// único sitio que muta el estado: así ratón y teclado no pueden divergir.
+/// Interface messages. Every key and every click produces one of these, and `apply` is the only
+/// place that mutates state: mouse and keyboard cannot diverge.
 @derive(Copy, Eq)
 pub enum Msg {
-    /// Dígito 0..=9.
+    /// Digit 0..=9.
     Digit(u8),
-    /// Punto decimal.
+    /// Decimal point.
     Point,
-    /// Operador binario; el valor viaja en el mensaje para no leer estado en la UI.
+    /// Binary operator; the value travels inside the message so the UI never reads state.
     Op(Op),
-    /// `=` (o Enter): aplica lo pendiente.
+    /// `=` (or Enter): applies what is pending.
     Eq,
-    /// AC: borra todo.
+    /// AC: wipes everything.
     Clear,
-    /// C: borra solo la entrada.
+    /// C: clears the entry only.
     ClearEntry,
-    /// Retroceso de un dígito.
+    /// Removes one digit.
     Back,
-    /// Cambio de signo.
+    /// Sign flip.
     Sign,
-    /// Porcentaje (divide por 100).
+    /// Percent (divide by 100).
     Percent,
 }
 
-/// Estado de la ventana: la calculadora y los dos textos que se pintan.
+/// Window state: the calculator plus the two strings that get painted.
 ///
-/// El display se guarda como `Bytes` (búfer propio) porque `calc.line` escribe en él: no se
-/// puede devolver un `str` que apunte a un búfer local, y el estado sobrevive al frame.
+/// The display is kept as `Bytes` (an owned buffer) because `calc.line` writes into it: no `str`
+/// can point into a local buffer, and the state outlives the frame.
 pub struct State {
     calc: Calc,
-    /// Valor visible, ya formateado.
+    /// Visible value, already formatted.
     line: std.bytes.Bytes,
-    /// Expresión pendiente (`12.5 +`), ya formateada.
+    /// Pending expression (`12.5 +`), already formatted.
     expr: std.bytes.Bytes,
 }
 
-// Paleta propia de la app (no la del tema del terminal): un fondo casi negro, paneles algo
-// más claros y tres acentos —azul para operadores, rojo para borrar, azul fuerte para `=`.
+// The app's own palette (not the terminal theme): near-black background, slightly lighter
+// panels, and three accents — blue for operators, red for clearing, strong blue for `=`.
 priv fn c_bg() -> tui.Color { tui.Color.hex(0x0b0e14) }
 priv fn c_panel() -> tui.Color { tui.Color.hex(0x151b24) }
 priv fn c_display() -> tui.Color { tui.Color.hex(0x080b10) }
@@ -61,10 +61,10 @@ priv fn c_danger() -> tui.Color { tui.Color.hex(0xf7768e) }
 priv fn c_primary() -> tui.Color { tui.Color.hex(0x2f6feb) }
 priv fn c_primary_hover() -> tui.Color { tui.Color.hex(0x3b7ff0) }
 
-/// Una tecla de la rejilla: caja con clave propia, borde, fondo y realce al pasar el ratón.
+/// One keypad key: a keyed box with a border, background and hover highlight.
 ///
-/// Se usa `box_keyed` + `on_click` y **no** `button`: un `button` entra en el recorrido de
-/// foco, y `Enter` activaría el botón con foco (el primero es AC) en vez de calcular.
+/// It uses `box_keyed` + `on_click` and **not** `button`: a `button` joins the focus ring, and
+/// `Enter` would activate the focused button (AC comes first) instead of computing.
 fn cell(mut v: tui.View<Msg>, key: str, label: str, move msg: Msg, fg: tui.Color, bold: bool) {
     v.box_keyed(key, tui.Box {
         width: .Fill,
@@ -75,12 +75,12 @@ fn cell(mut v: tui.View<Msg>, key: str, label: str, move msg: Msg, fg: tui.Color
         hover_background: c_hover(),
     }) { mut v =>
         v.text(label, tui.TextOptions { align: .Center, width: .Fill, bold, foreground: fg })
-        // El clic se engancha al último nodo cerrado: la caja de la tecla.
+        // The click attaches to the last closed node: the key's box.
         v.on_click(move msg)
     }
 }
 
-/// La tecla `=`: mismo comportamiento, con el acento primario para que se vea el «enviar».
+/// The `=` key: same behaviour, with the primary accent so it reads as the "submit" key.
 fn primary_cell(mut v: tui.View<Msg>, key: str, label: str, move msg: Msg) {
     v.box_keyed(key, tui.Box {
         width: .Fill,
@@ -95,17 +95,17 @@ fn primary_cell(mut v: tui.View<Msg>, key: str, label: str, move msg: Msg) {
     }
 }
 
-/// Dibuja la pantalla completa a partir del estado (`draw` debe ser repetible: el motor
-/// puede reconstruir el frame varias veces por fotograma).
+/// Draws the whole screen from state (`draw` must be repeatable: the engine may rebuild the
+/// frame several times per rendered frame).
 fn draw(s: State, mut v: tui.View<Msg>) {
     let shown = s.line.to_str() ?? "error"
-    // Raíz: ocupa la pantalla, centra el bloque en ambos ejes y pinta el fondo de la app.
+    // Root: fills the screen, centres the block on both axes and paints the app background.
     v.col(tui.Box { width: .Fill, height: .Fill, align: .Center, justify: .Center, background: c_bg() }) { mut v =>
-        // Ancho fijo (35) para que las cuatro columnas midan lo mismo; el hueco entre filas
-        // es 0 a propósito: con 3 filas por tecla, así entra en terminales de 20 filas.
+        // Fixed width (35) so the four columns measure the same; the gap between rows is 0 on
+        // purpose: with 3 rows per key this still fits in 20-row terminals.
         v.col(tui.Box { width: .Fixed { cells: 35 }, height: .Hug, gap: 0 }) { mut v =>
-            // Display: expresión pendiente a la izquierda, valor a la derecha. El borde de
-            // 3 filas deja el texto en la fila central.
+            // Display: pending expression on the left, value on the right. A 3-row border box
+            // leaves the text on the middle row.
             v.box(tui.Box {
                 width: .Fill,
                 height: .Fixed { cells: 3 },
@@ -119,7 +119,7 @@ fn draw(s: State, mut v: tui.View<Msg>) {
                     v.text(shown, tui.TextOptions { width: .Fill, align: .End, bold: true, foreground: c_text() })
                 }
             }
-            // Teclado numérico: AC C ⌫ ÷ arriba; 7-9, 4-6, 1-3; y ± 0 . = abajo.
+            // Keypad: AC C ⌫ ÷ on top; 7-9, 4-6, 1-3; and ± 0 . = at the bottom.
             v.row(tui.Box { gap: 1 }) { mut v =>
                 cell(mut v, "ac", "AC", .Clear, c_danger(), false)
                 cell(mut v, "ce", "C", .ClearEntry, c_danger(), false)
@@ -150,20 +150,21 @@ fn draw(s: State, mut v: tui.View<Msg>) {
                 cell(mut v, "point", ".", .Point, c_text(), false)
                 primary_cell(mut v, "eq", "=", .Eq)
             }
-            v.text("Enter =  ·  Esc AC  ·  q sale",
+            v.text("Enter =  ·  Esc AC  ·  q to quit",
                 tui.TextOptions { align: .Center, width: .Fill, dim: true, foreground: c_muted() })
         }
     }
 }
 
-/// Recalcula los dos textos del estado tras cada mensaje. Se hace aquí y no en `draw` para
-/// que el frame solo lea cadenas ya listas (y para que los tests puedan mirarlas).
+/// Recomputes both state strings after each message. This happens here and not in `draw` so
+/// the frame only reads ready-made strings (and tests can inspect them).
 fn refresh(mut s: State) {
     line(s.calc, mut s.line)
     pending_into(s.calc, mut s.expr)
 }
 
-/// Único punto de mutación: aplica el mensaje a la calculadora, refresca textos y pide frame.
+/// The only mutation point: applies the message to the calculator, refreshes the strings and
+/// asks for a frame.
 fn apply(mut s: State, move msg: Msg) -> tui.Action {
     match move msg {
         .Digit(d) => press_digit(mut s.calc, d)
@@ -180,16 +181,16 @@ fn apply(mut s: State, move msg: Msg) -> tui.Action {
     .Redraw
 }
 
-/// Traduce una pulsación a mensaje. `matches_chord` solo mira eventos `Key` (los bytes de un
-/// pegado no llegan aquí), compara sin distinguir mayúsculas y respeta los modificadores.
+/// Turns a key press into a message. `matches_chord` only looks at `Key` events (bytes from a
+/// paste never reach this function), ignores case and respects modifiers.
 fn key_msg(ev: terminal.Event) -> Option<Msg> {
-    // Dígitos: se recorre la cadena y se resta '0' para obtener el valor.
+    // Digits: walk the string and subtract '0' to get the value.
     for c in "0123456789".chars() {
         if tui.matches_chord(tui.chord(c, 0), ev) {
             return .Some(Msg.Digit(c.to_u8() - 48u8))
         }
     }
-    // En teclados españoles el punto decimal está en la coma: se aceptan ambos.
+    // On Spanish keyboards the decimal key is the comma: accept both.
     if tui.matches_chord(tui.chord('.', 0), ev) { return .Some(Msg.Point) }
     if tui.matches_chord(tui.chord(',', 0), ev) { return .Some(Msg.Point) }
     if tui.matches_chord(tui.chord('+', 0), ev) { return .Some(Msg.Op(.Add)) }
@@ -203,9 +204,9 @@ fn key_msg(ev: terminal.Event) -> Option<Msg> {
     .None
 }
 
-/// Eventos que ningún widget reclamó: aquí llega todo el teclado (las cajas no piden foco).
+/// Events no widget claimed: all keyboard input lands here (the keys never request focus).
 fn on_key(mut s: State, ev: terminal.Event, _bytes: [u8]) -> tui.Action {
-    // `q` sale; `Ctrl-C` lo gestiona el runtime cuando devolvemos `.None`.
+    // `q` quits; `Ctrl-C` is handled by the runtime when we return `.None`.
     if tui.matches_chord(tui.chord('q', 0), ev) { return .Quit }
     match key_msg(ev) {
         .Some(msg) => apply(mut s, msg),
@@ -213,23 +214,23 @@ fn on_key(mut s: State, ev: terminal.Event, _bytes: [u8]) -> tui.Action {
     }
 }
 
-/// Arranque: abre el host de terminal, crea el runtime y entra en el bucle.
+/// Startup: opens the terminal host, creates the runtime and enters the loop.
 ///
-/// Las capas que se `provide` son las que el runtime necesita para hablar con el terminal;
-/// `ffi: Ffi {}` del manifiesto existe por este host (aunque `tui` no traiga C propio).
+/// The provided layers are what the runtime needs to talk to the terminal; the `ffi: Ffi {}`
+/// entry in the manifest exists for this host (even though `tui` ships no C of its own).
 pub fn main() -> u8 {
     provide { std.sys.Host, std.os.Libc, std.os.ExitCleanup, terminal.HostSys, terminal.TermWakeCtlSys } {
-        let config = tui.RunConfig { title: "calculadora" }
+        let config = tui.RunConfig { title: "Calculator" }
         let rt = tui.Runtime.new<Msg>(40, 24, ui.tokens.Theme.Dark, terminal.caps_from_env(), config)
-        // Canal de despertar y buzo de mensajes: esta app no lanza tareas en segundo plano,
-        // pero `tui.run` los exige para poder despertar desde otra hebra.
+        // Wake channel and message inbox: this app spawns no background tasks, but `tui.run`
+        // requires them to be able to wake up from another thread.
         let wake = terminal.WakeChannel.open()
         defer terminal.WakeChannel.close(move wake)
         let inbox = std.sync.Channel.new<Msg>(16)
         defer std.sync.Channel.release(inbox)
 
         let state = State { calc: Calc.new(), line: std.bytes.Bytes.new(), expr: std.bytes.Bytes.new() }
-        // Primer frame antes de entrar en el bucle: si no, el display arrancaría vacío.
+        // First frame before entering the loop; otherwise the display would start empty.
         refresh(mut state)
         let status = tui.run(
             mut rt, mut state, config, wake, inbox,
@@ -237,7 +238,7 @@ pub fn main() -> u8 {
             { mut s, move msg => apply(mut s, msg) },
             { mut s, ev, bytes => on_key(mut s, ev, bytes) },
         )
-        // 0 = cierre limpio; 1 = el terminal no estaba disponible o se perdió.
+        // 0 = clean close; 1 = the terminal was unavailable or got lost.
         if status == 0 { 0 } else { 1 }
     }
 }

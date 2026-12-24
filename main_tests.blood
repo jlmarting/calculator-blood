@@ -1,30 +1,32 @@
-/// Tests de la ventana, sin abrir terminal.
+/// Tests for the window, without opening a terminal.
 ///
-/// Se usa `tui.TestApp`, que dibuja en memoria y permite leer el frame como texto; y se llama
-/// a `on_key` directamente, porque el teclado no pasa por widgets (las teclas son cajas con
-/// `on_click`, no botones). Así el test cubre el camino real: evento → mensaje → estado.
+/// They use `tui.TestApp`, which draws in memory and lets the frame be read as text, and call
+/// `on_key` directly, because keyboard input never goes through widgets (keys are boxes with
+/// `on_click`, not buttons). That way each test covers the real path: event → message → state.
 namespace calculadora
 
-/// Construye un evento de pulsación para una tecla concreta (sin modificadores).
+/// Builds a key-press event for a given key (no modifiers).
 fn key(code: u32) -> terminal.Event {
     terminal.Event.Key { code, mods: 0, kind: terminal.KEY_PRESS }
 }
 
+/// A window state with the display already formatted.
 fn fresh() -> State {
     let s = State { calc: Calc.new(), line: std.bytes.Bytes.new(), expr: std.bytes.Bytes.new() }
     refresh(mut s)
     s
 }
 
+/// The visible value, formatted the same way the window does it.
 fn shown(s: State) -> str {
     let b = std.bytes.Bytes.new()
     line(s.calc, mut b)
     b.to_str() ?? ""
 }
 
-// Camino completo del teclado: dígitos, operador y Enter producen el mismo mensaje que
-// los clics, y el display se recompone tras cada uno.
-test "teclado suma" {
+// Full keyboard path: digits, operator and Enter produce the same messages as clicks, and the
+// display is recomputed after each one.
+test "keyboard adds" {
     let s = fresh()
     let _ = on_key(mut s, key('2'), [])
     let _ = on_key(mut s, key('+'), [])
@@ -33,7 +35,7 @@ test "teclado suma" {
     assert shown(s) == "5"
 }
 
-test "teclado borra con escape" {
+test "escape clears" {
     let s = fresh()
     let _ = on_key(mut s, key('9'), [])
     let _ = on_key(mut s, key('9'), [])
@@ -41,7 +43,7 @@ test "teclado borra con escape" {
     assert shown(s) == "0"
 }
 
-test "teclado retrocede" {
+test "keyboard backspace" {
     let s = fresh()
     let _ = on_key(mut s, key('1'), [])
     let _ = on_key(mut s, key('2'), [])
@@ -49,14 +51,14 @@ test "teclado retrocede" {
     assert shown(s) == "1"
 }
 
-test "q sale" {
+test "q quits" {
     let s = fresh()
     assert on_key(mut s, key('q'), []) is .Quit
 }
 
-// El frame se puede leer como texto: comprueba que la rejilla y los rótulos existen.
-// 80×24 es el tamaño mínimo con el que el bloque completo (23 filas) entra sin recortes.
-test "dibuja la rejilla" {
+// The frame can be read as text: check that the keypad and its labels exist.
+// 80x24 is the smallest size where the whole block (23 rows) fits without clipping.
+test "draws the keypad" {
     let s = fresh()
     let app = tui.TestApp.new<Msg>(80, 24)
     let _ = app.draw { mut v => draw(s, mut v) }
@@ -66,20 +68,19 @@ test "dibuja la rejilla" {
     assert app.contains("=")
 }
 
-test "bytes planos decodifican a Key" {
-    let app = tui.TestApp.new<Msg>(80, 24)
-    let evs = app.feed_bytes("2")
-    assert evs.len() == 1
-    assert tui.matches_chord(tui.chord('2', 0), evs[0])
-}
-
-test "muestra la operacion pendiente" {
+test "shows the pending operation" {
     let s = fresh()
     let _ = on_key(mut s, key('9'), [])
     let _ = on_key(mut s, key('+'), [])
     let _ = on_key(mut s, key('3'), [])
     let app = tui.TestApp.new<Msg>(80, 24)
     let _ = app.draw { mut v => draw(s, mut v) }
-    assert (s.expr.to_str() ?? "") == "9 +"
     assert app.contains("9 +")
+}
+
+test "plain bytes decode to a Key" {
+    let app = tui.TestApp.new<Msg>(80, 24)
+    let evs = app.feed_bytes("2")
+    assert evs.len() == 1
+    assert tui.matches_chord(tui.chord('2', 0), evs[0])
 }

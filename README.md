@@ -1,37 +1,41 @@
 # calculadora-blood
 
-Calculadora de escritorio en [Blood](https://github.com/anomalyco/blood): cuatro operaciones,
-decimales, cambio de signo, porcentaje, teclado y ratón. La interfaz es TUI (`pkg/tui`), sin
-dependencias nativas.
+A desktop calculator in [Blood](https://github.com/anomalyco/blood): four operations, decimals,
+sign flip, percent, keyboard and mouse. The interface is a terminal UI (`pkg/tui`) with no
+native dependencies.
 
 ```
-$ blood run            # con el toolchain 0.0.22
-$ blood test           # 21 tests: lógica + teclado + rejilla
-$ blood build -o calculadora
+$ blood run            # with toolchain 0.0.22
+$ blood test           # 23 tests: arithmetic, keyboard and layout
+$ blood build --release -o calculadora
 ```
 
-Teclas: `0-9 . + - * /`, `Enter` o `=`, `Esc` (AC), `Backspace`, `%`, y `q` para salir.
+Keys: `0-9 . + - * /`, `Enter` or `=` for the result, `Esc` for AC, `Backspace`, `%`, and `q`
+to quit. Every key also responds to a mouse click.
 
-## Cómo está montado
+## How it is put together
 
-El código va comentado para leerse: cada función de `calc.blood` documenta su contrato y sus
-invariantes (escala, límites, secuencia de evaluación), y `main.blood` explica por qué la
-ventana no calcula, por qué se usan cajas y no botones, y cómo se traduce el teclado.
+- `calc.blood` — pure state machine with no `needs`: fixed-point integers scaled by 10^6 (no
+  floating point in the state), a pending operation, the entry in progress and an error flag.
+  The UI performs no arithmetic.
+- `main.blood` — the TUI window: right-aligned display, a 4×5 grid of cells with `on_click`,
+  and `on_key`, which turns key presses into the same messages the mouse produces.
+- `calc_tests.blood` / `main_tests.blood` — 16 arithmetic cases (division by zero, chained
+  `2+3×4=20`, decimals, AC/C, backspace, ±, %, the pending expression) and 7 interface cases
+  (keyboard, keypad, quitting, byte decoding).
 
-- `calc.blood` — máquina de estados pura, sin `needs`: enteros fijos con escala 10^6 (nada de
-  coma flotante), operación pendiente, entrada en curso y error. La UI no hace aritmética.
-- `main.blood` — ventana TUI: display a la derecha, rejilla 4×5 de celdas con `on_click`, y
-  `on_key` que traduce pulsaciones a los mismos mensajes que el ratón.
-- `calc_tests.blood` / `main_tests.blood` — 15 casos de lógica (división por cero, encadenado
-  `2+3×4=20`, decimales, AC/C, ⌫, ±, %) y 6 de interfaz (teclado, rejilla, salida).
+The code is commented for reading: every function in `calc.blood` documents its contract and
+invariants (scale, limits, evaluation order), and `main.blood` explains why the window never
+computes, why it uses boxes instead of buttons, and how keyboard input is translated.
 
-El manifiesto trae `tui` con `caps: [.Env]`, `allow_ffi` y el `Grant` de `terminal`, más
-`ffi: Ffi {}` porque el host de terminal usa C del propio runtime (0 fuentes C del paquete).
+The manifest pulls `tui` with `caps: [.Env]`, `allow_ffi` and the `terminal` grant, plus
+`ffi: Ffi {}` because the terminal host uses C from the runtime itself (the package ships no C
+sources of its own).
 
-## Por qué TUI y no ventana nativa
+## Why a TUI and not a native window
 
-El camino natural era `pkg/ui` (`ui.app.run`). Hoy no se puede consumir como dependencia externa
-en Linux: el compilador compila el C de paquetes externos con `-fno-gnu-inline-asm`, y
-`pkg/ui/linux/ui_linux.h` declara sus bibliotecas opcionales con asm GNU (`.deplibs`), así que el
-enlace falla. Reproducido con `0.0.22` y con `0.0.19`; seguimiento público en
+The natural route was `pkg/ui` (`ui.app.run`). Today it cannot be consumed as an external
+dependency on Linux: the compiler builds external package C with `-fno-gnu-inline-asm`, and
+`pkg/ui/linux/ui_linux.h` declares its optional libraries with GNU asm (`.deplibs`), so linking
+fails. Reproduced with `0.0.22` and with `0.0.19`; public follow-up at
 https://github.com/anomalyco/blood/issues/229.

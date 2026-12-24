@@ -1,20 +1,20 @@
-/// Tests de la máquina de estados, sin terminal.
+/// Tests for the state machine, with no terminal involved.
 ///
-/// Se comparan **cadenas** y no números a propósito: el contrato visible de una calculadora
-/// es lo que se lee en el display, así que los tests cubren también el formateo (sin ceros de
-/// cola, punto decimal, `error`). Cada test construye su `Calc` desde cero: no hay estado
-/// compartido entre casos.
+/// They compare **strings**, not numbers, on purpose: the visible contract of a calculator is
+/// what you read on the display, so these tests also cover formatting (no trailing zeros, the
+/// decimal point, `error`). Every test builds its own `Calc` from scratch: no state is shared
+/// between cases.
 namespace calculadora
 
-/// Escribe el display en un búfer del propio test y lo compara con lo esperado.
-/// El búfer vive en el test, así que la vista que devuelve `to_str` es válida.
+/// Writes the display into a buffer owned by the test and compares it with the expectation.
+/// The buffer lives in the test, so the view `to_str` returns stays valid.
 fn expect(c: Calc, want: str) {
     let b = std.bytes.Bytes.new()
     line(c, mut b)
     assert (b.to_str() ?? "") == want
 }
 
-test "suma" {
+test "add" {
     let c = Calc.new()
     press_digit(mut c, 2)
     press_op(mut c, .Add)
@@ -23,7 +23,7 @@ test "suma" {
     expect(c, "5")
 }
 
-test "resta" {
+test "subtract" {
     let c = Calc.new()
     press_digit(mut c, 9)
     press_op(mut c, .Sub)
@@ -32,7 +32,7 @@ test "resta" {
     expect(c, "5")
 }
 
-test "multiplicacion" {
+test "multiply" {
     let c = Calc.new()
     press_digit(mut c, 6)
     press_op(mut c, .Mul)
@@ -41,7 +41,7 @@ test "multiplicacion" {
     expect(c, "42")
 }
 
-test "division" {
+test "divide" {
     let c = Calc.new()
     press_digit(mut c, 8)
     press_op(mut c, .Div)
@@ -50,8 +50,8 @@ test "division" {
     expect(c, "4")
 }
 
-// La división por cero no produce un número: el display pasa a `error`.
-test "division por cero es error" {
+// Division by zero has no number: the display switches to `error`.
+test "divide by zero is an error" {
     let c = Calc.new()
     press_digit(mut c, 7)
     press_op(mut c, .Div)
@@ -60,7 +60,7 @@ test "division por cero es error" {
     expect(c, "error")
 }
 
-test "decimales" {
+test "decimals" {
     let c = Calc.new()
     press_digit(mut c, 1)
     press_point(mut c)
@@ -74,7 +74,7 @@ test "decimales" {
     expect(c, "3.75")
 }
 
-test "borrar todo" {
+test "clear all" {
     let c = Calc.new()
     press_digit(mut c, 4)
     press_digit(mut c, 2)
@@ -82,7 +82,7 @@ test "borrar todo" {
     expect(c, "0")
 }
 
-test "borrar entrada conserva el acumulador" {
+test "clear entry keeps the accumulator" {
     let c = Calc.new()
     press_digit(mut c, 5)
     press_op(mut c, .Add)
@@ -93,7 +93,7 @@ test "borrar entrada conserva el acumulador" {
     expect(c, "8")
 }
 
-test "retroceso" {
+test "backspace removes a digit" {
     let c = Calc.new()
     press_digit(mut c, 1)
     press_digit(mut c, 2)
@@ -102,14 +102,14 @@ test "retroceso" {
     expect(c, "12")
 }
 
-test "cambio de signo" {
+test "sign flip" {
     let c = Calc.new()
     press_digit(mut c, 5)
     negate(mut c)
     expect(c, "-5")
 }
 
-test "porcentaje" {
+test "percent divides by 100" {
     let c = Calc.new()
     press_digit(mut c, 5)
     press_digit(mut c, 0)
@@ -117,9 +117,9 @@ test "porcentaje" {
     expect(c, "0.5")
 }
 
-// Evaluación secuencial: `2 + 3 × 4 =` resuelve 2+3 antes de multiplicar, como una
-// calculadora de bolsillo; no es precedencia algebraica (que daría 14).
-test "operaciones encadenadas" {
+// Sequential evaluation: `2 + 3 × 4 =` resolves 2+3 before multiplying, like a pocket
+// calculator; it is not algebraic precedence (which would give 14).
+test "chained operations" {
     let c = Calc.new()
     press_digit(mut c, 2)
     press_op(mut c, .Add)
@@ -130,7 +130,7 @@ test "operaciones encadenadas" {
     expect(c, "20")
 }
 
-test "segundo punto ignorado" {
+test "second point is ignored" {
     let c = Calc.new()
     press_digit(mut c, 1)
     press_point(mut c)
@@ -140,8 +140,8 @@ test "segundo punto ignorado" {
     expect(c, "1.55")
 }
 
-// Tras un error, cualquier dígito empieza una entrada nueva sin pulsar AC.
-test "tras error un digito limpia" {
+// After an error, any digit starts a fresh entry without pressing AC.
+test "a digit clears the error" {
     let c = Calc.new()
     press_digit(mut c, 7)
     press_op(mut c, .Div)
@@ -151,7 +151,7 @@ test "tras error un digito limpia" {
     expect(c, "3")
 }
 
-test "multiplicacion decimal" {
+test "decimal multiplication" {
     let c = Calc.new()
     press_digit(mut c, 1)
     press_point(mut c)
@@ -162,7 +162,7 @@ test "multiplicacion decimal" {
     expect(c, "6")
 }
 
-test "expresion pendiente" {
+test "pending expression" {
     let c = Calc.new()
     press_digit(mut c, 9)
     press_op(mut c, .Add)

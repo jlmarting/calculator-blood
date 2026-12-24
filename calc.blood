@@ -1,77 +1,77 @@
-/// Máquina de estados de una calculadora de cuatro operaciones.
+/// State machine for a four-operation calculator.
 ///
-/// Didáctico: la aritmética es **entera** con escala 10^6, no coma flotante. Cada valor `v`
-/// representa `v / 1_000_000`, así el estado no arrastra errores de redondeo binario y los
-/// tests comparan cadenas exactas (`"3.75"`, no `"3.7500000000000004"`).
+/// Didactic: all arithmetic is **integer** with a 10^6 scale, not floating point. Every value
+/// `v` stands for `v / 1_000_000`, so the state never picks up binary rounding noise and tests
+/// compare exact strings (`"3.75"`, never `"3.7500000000000004"`).
 ///
-/// Reglas que mantienen la máquina coherente:
-/// - `decimals` nunca pasa de 6 y `mantissa` de 12 dígitos; las teclas de más se ignoran.
-/// - `typing` es cierto mientras se compone una entrada; `pointed`, cuando ya se pulsó el
-///   punto decimal (aunque todavía no haya decimales).
-/// - `error` congela la aritmética: solo `clear` o un dígito nuevo la levantan.
-/// - Este fichero no declara `needs`: es lógica pura y se prueba sin terminal.
+/// Invariants that keep the machine coherent:
+/// - `decimals` never exceeds 6 and `mantissa` never exceeds 12 digits; extra keys are ignored.
+/// - `typing` is true while an entry is being composed; `pointed` once the decimal point was
+///   pressed (even before any decimal digit exists).
+/// - `error` freezes arithmetic: only `clear` or a fresh digit lift it.
+/// - This file declares no `needs`: it is pure logic and runs without a terminal.
 namespace calculadora
 
-/// Operación pendiente entre el acumulador y la entrada en curso.
+/// Pending operation between the accumulator and the entry in progress.
 @derive(Copy, Eq)
 pub enum Op { Add, Sub, Mul, Div }
 
-/// Unidad de la representación: 1.0 se guarda como 1_000_000.
+/// Representation unit: 1.0 is stored as 1_000_000.
 const SCALE: i64 = 1_000_000
 const SCALE_F: f64 = 1_000_000.0
-/// Tope de dígitos de la mantisa: evita desbordar `i64` al escalar.
+/// Mantissa digit cap: keeps the scaling step from overflowing `i64`.
 const MAX_DIGITS: i64 = 1_000_000_000_000
 const MAX_DECIMALS: u8 = 6
 
-/// Estado completo de la calculadora. Es `Copy`: moverse o copiarse no cuesta nada y los
-/// tests pueden inspeccionar un estado intermedio sin clonar.
+/// Complete calculator state. It is `Copy`: moving or copying costs nothing and tests can
+/// inspect an intermediate state without cloning.
 @derive(Copy)
 pub struct Calc {
-    /// Parte ya evaluada, en escala 10^6.
+    /// Already-evaluated part, in 10^6 scale.
     acc: i64 = 0,
-    /// Dígitos de la entrada sin el punto: `12.5` se guarda como `125`.
+    /// Entry digits without the point: `12.5` is stored as `125`.
     mantissa: i64 = 0,
-    /// Dígitos a la derecha del punto que hay en `mantissa` (`12.5` → 1).
+    /// Digits to the right of the point inside `mantissa` (`12.5` → 1).
     decimals: u8 = 0,
-    /// Si el usuario ya pulsó el punto en esta entrada.
+    /// Whether the point was already pressed for this entry.
     pointed: bool = false,
-    /// Si hay una entrada en curso (lo contrario: se muestra `acc`).
+    /// Whether an entry is in progress (otherwise `acc` is shown).
     typing: bool = false,
-    /// Operación a aplicar cuando llegue `=` o el siguiente operador.
+    /// Operation to apply on `=` or on the next operator key.
     pending: Option<Op> = .None,
-    /// División por cero u otro fallo: el display muestra `error`.
+    /// Division by zero or another failure: the display reads `error`.
     error: bool = false,
 }
 
-/// Calculadora recién abierta: display `0` y nada pendiente.
+/// A freshly opened calculator: display `0`, nothing pending.
 pub fn Calc.new() -> Calc { Calc {} }
 
-/// Añade un dígito (0..=9) a la entrada en curso.
+/// Appends a digit (0..=9) to the entry in progress.
 ///
-/// - Tras un error, empieza de cero.
-/// - Tras un resultado (`typing == false`), empieza una entrada nueva sin borrar `acc`.
-/// - Con el punto ya pulsado, cada dígito añade un decimal hasta el límite de 6.
+/// - After an error, it starts from scratch.
+/// - After a result (`typing == false`), it starts a new entry without erasing `acc`.
+/// - With the point already pressed, each digit adds one decimal up to the 6-digit limit.
 pub fn press_digit(mut c: Calc, d: u8) {
     if c.error { clear(mut c) }
-    // Primera tecla de una entrada: se descarta lo anterior y se empieza a componer.
+    // First key of an entry: drop whatever came before and start composing.
     if !c.typing {
         c.mantissa = 0
         c.decimals = 0
         c.pointed = false
         c.typing = true
     }
-    // Los límites se comprueban antes de tocar `mantissa`: así no hay estados a medias.
+    // Limits are checked before touching `mantissa`, so there is no half-updated state.
     if c.pointed && c.decimals >= MAX_DECIMALS { return }
     if abs(c.mantissa) >= MAX_DIGITS { return }
     c.mantissa = c.mantissa * 10 + d.to_i64()
-    // Solo cuenta como decimal si el punto ya estaba puesto; si no, crece la parte entera.
+    // Only counts as a decimal if the point was already in; otherwise the integer part grows.
     if c.pointed { c.decimals += 1 }
 }
 
-/// Marca el punto decimal de la entrada en curso (idempotente: el segundo punto se ignora).
+/// Marks the decimal point of the entry in progress (idempotent: a second point is ignored).
 pub fn press_point(mut c: Calc) {
     if c.error { clear(mut c) }
-    // `1.` sin dígitos previos es una entrada válida que vale 1.0.
+    // `1.` with no digits before the point is a valid entry worth 1.0.
     if !c.typing {
         c.mantissa = 0
         c.decimals = 0
@@ -80,23 +80,23 @@ pub fn press_point(mut c: Calc) {
     c.pointed = true
 }
 
-/// Fija la operación pendiente, evaluando antes lo que hubiera.
+/// Sets the pending operation, evaluating whatever was waiting first.
 ///
-/// La calculadora evalúa **en secuencia**, como una de bolsillo: `2 + 3 × 4 =` da `20`
-/// (primero `2 + 3`, luego `× 4`), no `14`. Pulsar dos operadores seguidos solo cambia el
-/// pendiente; no encadena una operación consigo misma.
+/// The calculator evaluates **in sequence**, like a pocket one: `2 + 3 × 4 =` gives `20`
+/// (first `2 + 3`, then `× 4`), not `14`. Pressing two operators in a row only swaps the
+/// pending one; it never chains an operation with itself.
 pub fn press_op(mut c: Calc, move op: Op) {
     if c.error { return }
     if c.typing {
         let v = entry_value(c)
         match c.pending {
-            // Primer operador: el acumulador pasa a ser la entrada.
+            // First operator: the accumulator becomes the entry.
             .None => c.acc = v
-            // Siguiente operador: se resuelve el pendiente antes de guardar el nuevo.
+            // Next operator: resolve the pending one before storing the new one.
             .Some(p) => match combine(c.acc, v, p) {
                 .Some(r) => c.acc = r
                 .None => {
-                    // División por cero: el estado queda en error y sin valor fiable.
+                    // Division by zero: the state stays in error with no trustworthy value.
                     c.error = true
                     c.acc = 0
                 }
@@ -108,10 +108,11 @@ pub fn press_op(mut c: Calc, move op: Op) {
     if !c.error { c.pending = .Some(op) }
 }
 
-/// Aplica la operación pendiente (o fija el valor si no hay ninguna) y cierra la entrada.
+/// Applies the pending operation (or just keeps the value when there is none) and closes the
+/// entry.
 ///
-/// Con `5 + =` no hay segunda entrada: se opera `acc` consigo mismo y sale `10`, el
-/// comportamiento clásico de calculadora.
+/// With `5 + =` there is no second entry: `acc` is operated with itself and the result is
+/// `10`, the classic calculator behaviour.
 pub fn press_equals(mut c: Calc) {
     if c.error { return }
     let v = if c.typing { entry_value(c) } else { c.acc }
@@ -130,7 +131,7 @@ pub fn press_equals(mut c: Calc) {
     c.pending = .None
 }
 
-/// AC: borra todo, incluido el error y la operación pendiente.
+/// AC: wipes everything, including the error and the pending operation.
 pub fn clear(mut c: Calc) {
     c.acc = 0
     c.mantissa = 0
@@ -141,7 +142,7 @@ pub fn clear(mut c: Calc) {
     c.error = false
 }
 
-/// C: borra solo la entrada; conserva acumulador y operación pendiente.
+/// C: clears the entry only; accumulator and pending operation stay.
 pub fn clear_entry(mut c: Calc) {
     if c.error {
         clear(mut c)
@@ -153,10 +154,10 @@ pub fn clear_entry(mut c: Calc) {
     c.typing = true
 }
 
-/// Retroceso: quita el último dígito tecleado.
+/// Backspace: removes the last typed digit.
 ///
-/// Si no se estaba tecleando, se convierte el resultado en una entrada nueva (solo su parte
-/// entera) para poder editarlo; es una decisión de interfaz, no de aritmética.
+/// If no entry was in progress, the result becomes a fresh entry (integer part only) so it
+/// can be edited; that is an interface decision, not an arithmetic one.
 pub fn backspace(mut c: Calc) {
     if c.error {
         clear(mut c)
@@ -172,15 +173,15 @@ pub fn backspace(mut c: Calc) {
     if c.decimals > 0 { c.decimals -= 1 }
 }
 
-/// Cambia el signo de lo que se ve: la entrada si se está tecleando, el acumulador si no.
+/// Flips the sign of what is visible: the entry while typing, the accumulator otherwise.
 pub fn negate(mut c: Calc) {
     if c.error { return }
     if c.typing { c.mantissa = -c.mantissa } else { c.acc = -c.acc }
 }
 
-/// Porcentaje: divide por 100 lo visible y lo deja como resultado.
+/// Percent: divides what is visible by 100 and leaves it as the result.
 ///
-/// Es una operación unaria, no un operador binario: no toca `pending`.
+/// It is a unary operation, not a binary operator: it does not touch `pending`.
 pub fn percent(mut c: Calc) {
     if c.error { return }
     let v = if c.typing { entry_value(c) } else { c.acc }
@@ -189,9 +190,9 @@ pub fn percent(mut c: Calc) {
     c.pointed = false
 }
 
-/// Expresión pendiente para la cabecera del display (`12.5 +`), vacía si no hay nada que
-/// enseñar. Solo aparece mientras se teclea el segundo operando: así el valor de la derecha
-/// no se repite en la izquierda.
+/// Pending expression for the display header (`12.5 +`), empty when there is nothing to show.
+/// It only appears while the second operand is being typed, so the value on the right is not
+/// repeated on the left.
 pub fn pending_into(c: Calc, mut out: std.bytes.Bytes) {
     out.clear()
     if c.error || !c.typing { return }
@@ -204,7 +205,7 @@ pub fn pending_into(c: Calc, mut out: std.bytes.Bytes) {
     }
 }
 
-/// Símbolo tipográfico de cada operación, para el display.
+/// Typographic symbol for each operation, for the display.
 priv fn symbol(op: Op) -> str {
     match op {
         .Add => " +",
@@ -214,11 +215,11 @@ priv fn symbol(op: Op) -> str {
     }
 }
 
-/// Escribe el texto visible de la calculadora en `out`.
+/// Writes the visible calculator text into `out`.
 ///
-/// No devuelve `str` a propósito: en Blood las vistas no llevan parámetros de vida, y
-/// devolver un trozo de un `Bytes` local sería un préstamo colgando. El llamante es dueño del
-/// búfer (`State.line` en la ventana, un local en los tests).
+/// It deliberately does not return `str`: in Blood views carry no lifetime parameters, so
+/// returning a slice of a local `Bytes` would dangle. The caller owns the buffer (`State.line`
+/// in the window, a local in tests).
 pub fn line(c: Calc, mut out: std.bytes.Bytes) {
     out.clear()
     if c.error {
@@ -226,8 +227,8 @@ pub fn line(c: Calc, mut out: std.bytes.Bytes) {
         return
     }
     if c.typing {
-        // Entrada en curso: se pinta lo tecleado tal cual (con su punto, aunque no haya
-        // decimales todavía: `12.`).
+        // Entry in progress: paint exactly what was typed, point included even with no
+        // decimals yet (`12.`).
         let m = abs(c.mantissa)
         let p = pow10(c.decimals)
         if c.mantissa < 0 { out.push_str("-") }
@@ -241,25 +242,25 @@ pub fn line(c: Calc, mut out: std.bytes.Bytes) {
     format_scaled(c.acc, mut out)
 }
 
-/// Valor de la entrada en curso, ya escalado a 10^6.
+/// Value of the entry in progress, already scaled to 10^6.
 ///
-/// Es exacto porque `decimals <= 6`: al multiplicar por `SCALE` y dividir por `10^decimals`
-/// no se pierde nada (y `mantissa <= 10^12` no desborda al hacerlo).
+/// It is exact because `decimals <= 6`: multiplying by `SCALE` and dividing by `10^decimals`
+/// loses nothing (and `mantissa <= 10^12` does not overflow along the way).
 priv fn entry_value(c: Calc) -> i64 {
     c.mantissa * SCALE / pow10(c.decimals)
 }
 
-/// Aplica una operación binaria a dos valores escalados.
+/// Applies a binary operation to two scaled values.
 ///
-/// Suma y resta son exactas. Multiplicación y división usan `f64` como paso intermedio
-/// (escala 10^12 no cabe en `i64`) y vuelven a enteros con redondeo al millón más cercano;
-/// el estado sigue siendo entero y el display, estable.
+/// Addition and subtraction are exact. Multiplication and division use `f64` as an
+/// intermediate step (a 10^12 scale does not fit in `i64`) and come back to integers rounded to
+/// the nearest millionth; the state stays integer and the display stays stable.
 priv fn combine(a: i64, b: i64, op: Op) -> Option<i64> {
     match op {
         .Add => .Some(a + b)
         .Sub => .Some(a - b)
         .Mul => .Some(round_scaled(to_f64(a) * to_f64(b) / SCALE_F))
-        // Dividir por cero no tiene valor: el llamante decide convertir esto en `error`.
+        // Division by zero has no value: the caller turns this into `error`.
         .Div => if b == 0 {
             .None
         } else {
@@ -270,15 +271,15 @@ priv fn combine(a: i64, b: i64, op: Op) -> Option<i64> {
 
 priv fn to_f64(v: i64) -> f64 { v.to_f64() }
 
-/// Redondeo al entero más cercano, alejándose del cero en los empates.
+/// Rounds to the nearest integer, away from zero on ties.
 priv fn round_scaled(x: f64) -> i64 {
     if x >= 0.0 { (x + 0.5).to_i64() } else { (x - 0.5).to_i64() }
 }
 
-/// Pinta un valor escalado sin ceros de cola: `1.5` → `"1.5"`, `2.0` → `"2"`.
+/// Paints a scaled value without trailing zeros: `1.5` → `"1.5"`, `2.0` → `"2"`.
 ///
-/// `frac` se recorta por la derecha y el ancho se reduce en la misma cuenta, para conservar
-/// los ceros de la izquierda (`0.0025` → `"0.0025"`).
+/// `frac` is trimmed from the right and the width shrinks in the same step, which preserves
+/// the leading zeros (`0.0025` → `"0.0025"`).
 priv fn format_scaled(v: i64, mut out: std.bytes.Bytes) {
     let a = abs(v)
     if v < 0 { out.push_str("-") }
@@ -295,7 +296,7 @@ priv fn format_scaled(v: i64, mut out: std.bytes.Bytes) {
     push_pad(mut out, t, width)
 }
 
-/// Escribe `v` alineado a la derecha en `width` dígitos (rellena con ceros por delante).
+/// Writes `v` right-aligned in `width` digits (zero-padded on the left).
 priv fn push_pad(mut out: std.bytes.Bytes, v: i64, width: u8) {
     let k = digits(v)
     let i = k
@@ -306,7 +307,7 @@ priv fn push_pad(mut out: std.bytes.Bytes, v: i64, width: u8) {
     out.push_i64(v)
 }
 
-/// Número de dígitos decimales de `v` (como mínimo 1, también para el cero).
+/// Number of decimal digits in `v` (at least 1, including zero).
 priv fn digits(v: i64) -> u8 {
     let a = abs(v)
     let n: u8 = 1
@@ -318,7 +319,7 @@ priv fn digits(v: i64) -> u8 {
     n
 }
 
-/// 10^n como entero, para mover el punto decimal.
+/// 10^n as an integer, to move the decimal point.
 priv fn pow10(n: u8) -> i64 {
     let r: i64 = 1
     let i: u8 = 0
@@ -329,7 +330,7 @@ priv fn pow10(n: u8) -> i64 {
     r
 }
 
-/// Valor absoluto sin depender de `std` (la máquina de estados no declara capas).
+/// Absolute value without depending on `std` (the state machine declares no capabilities).
 priv fn abs(v: i64) -> i64 {
     if v < 0 { -v } else { v }
 }
