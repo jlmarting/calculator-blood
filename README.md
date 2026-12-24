@@ -39,3 +39,11 @@ dependency on Linux: the compiler builds external package C with `-fno-gnu-inlin
 `pkg/ui/linux/ui_linux.h` declares its optional libraries with GNU asm (`.deplibs`), so linking
 fails. Reproduced with `0.0.22` and with `0.0.19`; public follow-up at
 https://github.com/anomalyco/blood/issues/229.
+
+## Workshop
+
+A single-file, offline workshop for developers arriving from C# walks through how this
+calculator was built — one difference per step, with the C# reflex, the Blood reality, the
+exact compiler message it triggers, and what the difference buys a developer and an agent:
+[docs/workshop-from-csharp.html](docs/workshop-from-csharp.html) (open it in a browser; no
+network needed).
