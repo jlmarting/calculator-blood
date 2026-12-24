@@ -134,6 +134,27 @@ pub fn percent(mut c: Calc) {
     c.pointed = false
 }
 
+pub fn pending_into(c: Calc, mut out: std.bytes.Bytes) {
+    out.clear()
+    if c.error || !c.typing { return }
+    match c.pending {
+        .None => {}
+        .Some(op) => {
+            format_scaled(c.acc, mut out)
+            out.push_str(symbol(op))
+        }
+    }
+}
+
+priv fn symbol(op: Op) -> str {
+    match op {
+        .Add => " +",
+        .Sub => " −",
+        .Mul => " ×",
+        .Div => " ÷",
+    }
+}
+
 pub fn line(c: Calc, mut out: std.bytes.Bytes) {
     out.clear()
     if c.error {

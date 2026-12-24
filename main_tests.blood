@@ -5,7 +5,7 @@ fn key(code: u32) -> terminal.Event {
 }
 
 fn fresh() -> State {
-    let s = State { calc: Calc.new(), line: std.bytes.Bytes.new() }
+    let s = State { calc: Calc.new(), line: std.bytes.Bytes.new(), expr: std.bytes.Bytes.new() }
     refresh(mut s)
     s
 }
@@ -48,7 +48,7 @@ test "q sale" {
 
 test "dibuja la rejilla" {
     let s = fresh()
-    let app = tui.TestApp.new<Msg>(40, 14)
+    let app = tui.TestApp.new<Msg>(80, 24)
     let _ = app.draw { mut v => draw(s, mut v) }
     assert app.contains("AC")
     assert app.contains("7")
@@ -57,8 +57,19 @@ test "dibuja la rejilla" {
 }
 
 test "bytes planos decodifican a Key" {
-    let app = tui.TestApp.new<Msg>(40, 14)
+    let app = tui.TestApp.new<Msg>(80, 24)
     let evs = app.feed_bytes("2")
     assert evs.len() == 1
     assert tui.matches_chord(tui.chord('2', 0), evs[0])
+}
+
+test "muestra la operacion pendiente" {
+    let s = fresh()
+    let _ = on_key(mut s, key('9'), [])
+    let _ = on_key(mut s, key('+'), [])
+    let _ = on_key(mut s, key('3'), [])
+    let app = tui.TestApp.new<Msg>(80, 24)
+    let _ = app.draw { mut v => draw(s, mut v) }
+    assert (s.expr.to_str() ?? "") == "9 +"
+    assert app.contains("9 +")
 }

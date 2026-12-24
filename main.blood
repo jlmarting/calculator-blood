@@ -16,55 +16,106 @@ pub enum Msg {
 pub struct State {
     calc: Calc,
     line: std.bytes.Bytes,
+    expr: std.bytes.Bytes,
 }
 
-fn cell(mut v: tui.View<Msg>, key: str, label: str, move msg: Msg, primary: bool) {
-    v.box_keyed(key, tui.Box { width: .Fill, height: .Fixed { cells: 3 } }) { mut v =>
-        v.text(label, tui.TextOptions { align: .Center, width: .Fill, bold: primary })
+priv fn c_bg() -> tui.Color { tui.Color.hex(0x0b0e14) }
+priv fn c_panel() -> tui.Color { tui.Color.hex(0x151b24) }
+priv fn c_display() -> tui.Color { tui.Color.hex(0x080b10) }
+priv fn c_edge() -> tui.Color { tui.Color.hex(0x28313f) }
+priv fn c_edge_hot() -> tui.Color { tui.Color.hex(0x3a4658) }
+priv fn c_hover() -> tui.Color { tui.Color.hex(0x1e2733) }
+priv fn c_text() -> tui.Color { tui.Color.hex(0xe6edf7) }
+priv fn c_muted() -> tui.Color { tui.Color.hex(0x7d879c) }
+priv fn c_accent() -> tui.Color { tui.Color.hex(0x7aa2f7) }
+priv fn c_danger() -> tui.Color { tui.Color.hex(0xf7768e) }
+priv fn c_primary() -> tui.Color { tui.Color.hex(0x2f6feb) }
+priv fn c_primary_hover() -> tui.Color { tui.Color.hex(0x3b7ff0) }
+
+fn cell(mut v: tui.View<Msg>, key: str, label: str, move msg: Msg, fg: tui.Color, bold: bool) {
+    v.box_keyed(key, tui.Box {
+        width: .Fill,
+        height: .Fixed { cells: 3 },
+        border: .Single,
+        border_color: c_edge(),
+        background: c_panel(),
+        hover_background: c_hover(),
+    }) { mut v =>
+        v.text(label, tui.TextOptions { align: .Center, width: .Fill, bold, foreground: fg })
+        v.on_click(move msg)
+    }
+}
+
+fn primary_cell(mut v: tui.View<Msg>, key: str, label: str, move msg: Msg) {
+    v.box_keyed(key, tui.Box {
+        width: .Fill,
+        height: .Fixed { cells: 3 },
+        border: .Single,
+        border_color: c_primary_hover(),
+        background: c_primary(),
+        hover_background: c_primary_hover(),
+    }) { mut v =>
+        v.text(label, tui.TextOptions { align: .Center, width: .Fill, bold: true, foreground: tui.Color.hex(0xffffff) })
         v.on_click(move msg)
     }
 }
 
 fn draw(s: State, mut v: tui.View<Msg>) {
     let shown = s.line.to_str() ?? "error"
-    v.col(tui.Box { padding: .all(1), gap: 1 }) { mut v =>
-        v.text(shown, tui.TextOptions { width: .Fill, align: .End, bold: true })
-        v.row(tui.Box { gap: 1 }) { mut v =>
-            cell(mut v, "ac", "AC", .Clear, false)
-            cell(mut v, "ce", "C", .ClearEntry, false)
-            cell(mut v, "back", "<", .Back, false)
-            cell(mut v, "div", "/", .Op(.Div), true)
+    v.col(tui.Box { width: .Fill, height: .Fill, align: .Center, justify: .Center, background: c_bg() }) { mut v =>
+        v.col(tui.Box { width: .Fixed { cells: 35 }, height: .Hug, gap: 0 }) { mut v =>
+            v.box(tui.Box {
+                width: .Fill,
+                height: .Fixed { cells: 3 },
+                border: .Single,
+                border_color: c_edge_hot(),
+                background: c_display(),
+                padding: .xy(1, 0),
+            }) { mut v =>
+                v.row(tui.Box { width: .Fill, gap: 1 }) { mut v =>
+                    v.text(s.expr.to_str() ?? "", tui.TextOptions { foreground: c_muted() })
+                    v.text(shown, tui.TextOptions { width: .Fill, align: .End, bold: true, foreground: c_text() })
+                }
+            }
+            v.row(tui.Box { gap: 1 }) { mut v =>
+                cell(mut v, "ac", "AC", .Clear, c_danger(), false)
+                cell(mut v, "ce", "C", .ClearEntry, c_danger(), false)
+                cell(mut v, "back", "<", .Back, c_muted(), false)
+                cell(mut v, "div", "/", .Op(.Div), c_accent(), true)
+            }
+            v.row(tui.Box { gap: 1 }) { mut v =>
+                cell(mut v, "7", "7", .Digit(7), c_text(), false)
+                cell(mut v, "8", "8", .Digit(8), c_text(), false)
+                cell(mut v, "9", "9", .Digit(9), c_text(), false)
+                cell(mut v, "mul", "*", .Op(.Mul), c_accent(), true)
+            }
+            v.row(tui.Box { gap: 1 }) { mut v =>
+                cell(mut v, "4", "4", .Digit(4), c_text(), false)
+                cell(mut v, "5", "5", .Digit(5), c_text(), false)
+                cell(mut v, "6", "6", .Digit(6), c_text(), false)
+                cell(mut v, "sub", "-", .Op(.Sub), c_accent(), true)
+            }
+            v.row(tui.Box { gap: 1 }) { mut v =>
+                cell(mut v, "1", "1", .Digit(1), c_text(), false)
+                cell(mut v, "2", "2", .Digit(2), c_text(), false)
+                cell(mut v, "3", "3", .Digit(3), c_text(), false)
+                cell(mut v, "add", "+", .Op(.Add), c_accent(), true)
+            }
+            v.row(tui.Box { gap: 1 }) { mut v =>
+                cell(mut v, "sign", "+/-", .Sign, c_muted(), false)
+                cell(mut v, "0", "0", .Digit(0), c_text(), false)
+                cell(mut v, "point", ".", .Point, c_text(), false)
+                primary_cell(mut v, "eq", "=", .Eq)
+            }
+            v.text("Enter =  ·  Esc AC  ·  q sale",
+                tui.TextOptions { align: .Center, width: .Fill, dim: true, foreground: c_muted() })
         }
-        v.row(tui.Box { gap: 1 }) { mut v =>
-            cell(mut v, "7", "7", .Digit(7), false)
-            cell(mut v, "8", "8", .Digit(8), false)
-            cell(mut v, "9", "9", .Digit(9), false)
-            cell(mut v, "mul", "*", .Op(.Mul), true)
-        }
-        v.row(tui.Box { gap: 1 }) { mut v =>
-            cell(mut v, "4", "4", .Digit(4), false)
-            cell(mut v, "5", "5", .Digit(5), false)
-            cell(mut v, "6", "6", .Digit(6), false)
-            cell(mut v, "sub", "-", .Op(.Sub), true)
-        }
-        v.row(tui.Box { gap: 1 }) { mut v =>
-            cell(mut v, "1", "1", .Digit(1), false)
-            cell(mut v, "2", "2", .Digit(2), false)
-            cell(mut v, "3", "3", .Digit(3), false)
-            cell(mut v, "add", "+", .Op(.Add), true)
-        }
-        v.row(tui.Box { gap: 1 }) { mut v =>
-            cell(mut v, "sign", "+/-", .Sign, false)
-            cell(mut v, "0", "0", .Digit(0), false)
-            cell(mut v, "point", ".", .Point, false)
-            cell(mut v, "eq", "=", .Eq, true)
-        }
-        v.text("0-9 . + - * / Enter Esc Backspace  ·  q sale", .{ dim: true })
     }
 }
 
 fn refresh(mut s: State) {
     line(s.calc, mut s.line)
+    pending_into(s.calc, mut s.expr)
 }
 
 fn apply(mut s: State, move msg: Msg) -> tui.Action {
@@ -113,13 +164,13 @@ fn on_key(mut s: State, ev: terminal.Event, _bytes: [u8]) -> tui.Action {
 pub fn main() -> u8 {
     provide { std.sys.Host, std.os.Libc, std.os.ExitCleanup, terminal.HostSys, terminal.TermWakeCtlSys } {
         let config = tui.RunConfig { title: "calculadora" }
-        let rt = tui.Runtime.new<Msg>(48, 16, ui.tokens.Theme.Dark, terminal.caps_from_env(), config)
+        let rt = tui.Runtime.new<Msg>(40, 24, ui.tokens.Theme.Dark, terminal.caps_from_env(), config)
         let wake = terminal.WakeChannel.open()
         defer terminal.WakeChannel.close(move wake)
         let inbox = std.sync.Channel.new<Msg>(16)
         defer std.sync.Channel.release(inbox)
 
-        let state = State { calc: Calc.new(), line: std.bytes.Bytes.new() }
+        let state = State { calc: Calc.new(), line: std.bytes.Bytes.new(), expr: std.bytes.Bytes.new() }
         refresh(mut state)
         let status = tui.run(
             mut rt, mut state, config, wake, inbox,

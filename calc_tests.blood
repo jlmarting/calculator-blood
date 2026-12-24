@@ -149,3 +149,13 @@ test "multiplicacion decimal" {
     press_equals(mut c)
     expect(c, "6")
 }
+
+test "expresion pendiente" {
+    let c = Calc.new()
+    press_digit(mut c, 9)
+    press_op(mut c, .Add)
+    press_digit(mut c, 3)
+    let b = std.bytes.Bytes.new()
+    pending_into(c, mut b)
+    assert (b.to_str() ?? "") == "9 +"
+}
