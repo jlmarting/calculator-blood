@@ -1,5 +1,11 @@
+/// Tests de la ventana, sin abrir terminal.
+///
+/// Se usa `tui.TestApp`, que dibuja en memoria y permite leer el frame como texto; y se llama
+/// a `on_key` directamente, porque el teclado no pasa por widgets (las teclas son cajas con
+/// `on_click`, no botones). Así el test cubre el camino real: evento → mensaje → estado.
 namespace calculadora
 
+/// Construye un evento de pulsación para una tecla concreta (sin modificadores).
 fn key(code: u32) -> terminal.Event {
     terminal.Event.Key { code, mods: 0, kind: terminal.KEY_PRESS }
 }
@@ -16,6 +22,8 @@ fn shown(s: State) -> str {
     b.to_str() ?? ""
 }
 
+// Camino completo del teclado: dígitos, operador y Enter producen el mismo mensaje que
+// los clics, y el display se recompone tras cada uno.
 test "teclado suma" {
     let s = fresh()
     let _ = on_key(mut s, key('2'), [])
@@ -46,6 +54,8 @@ test "q sale" {
     assert on_key(mut s, key('q'), []) is .Quit
 }
 
+// El frame se puede leer como texto: comprueba que la rejilla y los rótulos existen.
+// 80×24 es el tamaño mínimo con el que el bloque completo (23 filas) entra sin recortes.
 test "dibuja la rejilla" {
     let s = fresh()
     let app = tui.TestApp.new<Msg>(80, 24)
