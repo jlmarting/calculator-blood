@@ -14,6 +14,10 @@ Teclas: `0-9 . + - * /`, `Enter` o `=`, `Esc` (AC), `Backspace`, `%`, y `q` para
 
 ## Cómo está montado
 
+El código va comentado para leerse: cada función de `calc.blood` documenta su contrato y sus
+invariantes (escala, límites, secuencia de evaluación), y `main.blood` explica por qué la
+ventana no calcula, por qué se usan cajas y no botones, y cómo se traduce el teclado.
+
 - `calc.blood` — máquina de estados pura, sin `needs`: enteros fijos con escala 10^6 (nada de
   coma flotante), operación pendiente, entrada en curso y error. La UI no hace aritmética.
 - `main.blood` — ventana TUI: display a la derecha, rejilla 4×5 de celdas con `on_click`, y
