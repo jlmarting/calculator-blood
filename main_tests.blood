@@ -3,7 +3,7 @@
 /// They use `tui.TestApp`, which draws in memory and lets the frame be read as text, and call
 /// `on_key` directly, because keyboard input never goes through widgets (keys are boxes with
 /// `on_click`, not buttons). That way each test covers the real path: event → message → state.
-namespace calculadora
+namespace calculator
 
 /// Builds a key-press event for a given key (no modifiers).
 fn key(code: u32) -> terminal.Event {
@@ -28,32 +28,32 @@ fn shown(s: State) -> str {
 // display is recomputed after each one.
 test "keyboard adds" {
     let s = fresh()
-    let _ = on_key(mut s, key('2'), [])
-    let _ = on_key(mut s, key('+'), [])
-    let _ = on_key(mut s, key('3'), [])
-    let _ = on_key(mut s, key(terminal.KEY_ENTER), [])
+    let _ = on_key(mut s, key('2'), [], 0)
+    let _ = on_key(mut s, key('+'), [], 0)
+    let _ = on_key(mut s, key('3'), [], 0)
+    let _ = on_key(mut s, key(terminal.KEY_ENTER), [], 0)
     assert shown(s) == "5"
 }
 
 test "escape clears" {
     let s = fresh()
-    let _ = on_key(mut s, key('9'), [])
-    let _ = on_key(mut s, key('9'), [])
-    let _ = on_key(mut s, key(terminal.KEY_ESCAPE), [])
+    let _ = on_key(mut s, key('9'), [], 0)
+    let _ = on_key(mut s, key('9'), [], 0)
+    let _ = on_key(mut s, key(terminal.KEY_ESCAPE), [], 0)
     assert shown(s) == "0"
 }
 
 test "keyboard backspace" {
     let s = fresh()
-    let _ = on_key(mut s, key('1'), [])
-    let _ = on_key(mut s, key('2'), [])
-    let _ = on_key(mut s, key(terminal.KEY_BACKSPACE), [])
+    let _ = on_key(mut s, key('1'), [], 0)
+    let _ = on_key(mut s, key('2'), [], 0)
+    let _ = on_key(mut s, key(terminal.KEY_BACKSPACE), [], 0)
     assert shown(s) == "1"
 }
 
 test "q quits" {
     let s = fresh()
-    assert on_key(mut s, key('q'), []) is .Quit
+    assert on_key(mut s, key('q'), [], 0) is .Quit
 }
 
 // The frame can be read as text: check that the keypad and its labels exist.
@@ -61,7 +61,7 @@ test "q quits" {
 test "draws the keypad" {
     let s = fresh()
     let app = tui.TestApp.new<Msg>(80, 24)
-    let _ = app.draw { mut v => draw(s, mut v) }
+    let _ = app.draw { mut v => draw(s, mut v, 0) }
     assert app.contains("AC")
     assert app.contains("7")
     assert app.contains("0")
@@ -70,12 +70,21 @@ test "draws the keypad" {
 
 test "shows the pending operation" {
     let s = fresh()
-    let _ = on_key(mut s, key('9'), [])
-    let _ = on_key(mut s, key('+'), [])
-    let _ = on_key(mut s, key('3'), [])
+    let _ = on_key(mut s, key('9'), [], 0)
+    let _ = on_key(mut s, key('+'), [], 0)
+    let _ = on_key(mut s, key('3'), [], 0)
     let app = tui.TestApp.new<Msg>(80, 24)
-    let _ = app.draw { mut v => draw(s, mut v) }
+    let _ = app.draw { mut v => draw(s, mut v, 0) }
     assert app.contains("9 +")
+}
+
+// Pressing a key lights it for a moment: the state keeps the key id and a deadline.
+test "a press lights the key" {
+    let s = fresh()
+    let _ = apply(mut s, .Digit(7), 1_000)
+    assert s.flash_key == K_7
+    assert lit_at(s, 1_001)
+    assert !lit_at(s, 1_000 + FLASH_NS)
 }
 
 test "plain bytes decode to a Key" {

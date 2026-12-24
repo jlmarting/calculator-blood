@@ -4,7 +4,7 @@
 /// what you read on the display, so these tests also cover formatting (no trailing zeros, the
 /// decimal point, `error`). Every test builds its own `Calc` from scratch: no state is shared
 /// between cases.
-namespace calculadora
+namespace calculator
 
 /// Writes the display into a buffer owned by the test and compares it with the expectation.
 /// The buffer lives in the test, so the view `to_str` returns stays valid.

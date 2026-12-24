@@ -1,4 +1,4 @@
-# calculadora-blood
+# calculator
 
 A desktop calculator in [Blood](https://github.com/anomalyco/blood): four operations, decimals,
 sign flip, percent, keyboard and mouse. The interface is a terminal UI (`pkg/tui`) with no
@@ -6,8 +6,8 @@ native dependencies.
 
 ```
 $ blood run            # with toolchain 0.0.22
-$ blood test           # 23 tests: arithmetic, keyboard and layout
-$ blood build --release -o calculadora
+$ blood test           # 24 tests: arithmetic, keyboard, layout and press flash
+$ blood build --release -o calculator
 ```
 
 Keys: `0-9 . + - * /`, `Enter` or `=` for the result, `Esc` for AC, `Backspace`, `%`, and `q`
@@ -21,8 +21,8 @@ to quit. Every key also responds to a mouse click.
 - `main.blood` — the TUI window: right-aligned display, a 4×5 grid of cells with `on_click`,
   and `on_key`, which turns key presses into the same messages the mouse produces.
 - `calc_tests.blood` / `main_tests.blood` — 16 arithmetic cases (division by zero, chained
-  `2+3×4=20`, decimals, AC/C, backspace, ±, %, the pending expression) and 7 interface cases
-  (keyboard, keypad, quitting, byte decoding).
+  `2+3×4=20`, decimals, AC/C, backspace, ±, %, the pending expression) and 8 interface cases
+  (keyboard, keypad, press flash, quitting, byte decoding).
 
 The code is commented for reading: every function in `calc.blood` documents its contract and
 invariants (scale, limits, evaluation order), and `main.blood` explains why the window never

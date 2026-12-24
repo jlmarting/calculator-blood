@@ -10,7 +10,7 @@
 ///   pressed (even before any decimal digit exists).
 /// - `error` freezes arithmetic: only `clear` or a fresh digit lift it.
 /// - This file declares no `needs`: it is pure logic and runs without a terminal.
-namespace calculadora
+namespace calculator
 
 /// Pending operation between the accumulator and the entry in progress.
 @derive(Copy, Eq)
