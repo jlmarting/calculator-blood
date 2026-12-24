@@ -1,0 +1,132 @@
+namespace calculadora
+
+@derive(Copy, Eq)
+pub enum Msg {
+    Digit(u8),
+    Point,
+    Op(Op),
+    Eq,
+    Clear,
+    ClearEntry,
+    Back,
+    Sign,
+    Percent,
+}
+
+pub struct State {
+    calc: Calc,
+    line: std.bytes.Bytes,
+}
+
+fn cell(mut v: tui.View<Msg>, key: str, label: str, move msg: Msg, primary: bool) {
+    v.box_keyed(key, tui.Box { width: .Fill, height: .Fixed { cells: 3 } }) { mut v =>
+        v.text(label, tui.TextOptions { align: .Center, width: .Fill, bold: primary })
+        v.on_click(move msg)
+    }
+}
+
+fn draw(s: State, mut v: tui.View<Msg>) {
+    let shown = s.line.to_str() ?? "error"
+    v.col(tui.Box { padding: .all(1), gap: 1 }) { mut v =>
+        v.text(shown, tui.TextOptions { width: .Fill, align: .End, bold: true })
+        v.row(tui.Box { gap: 1 }) { mut v =>
+            cell(mut v, "ac", "AC", .Clear, false)
+            cell(mut v, "ce", "C", .ClearEntry, false)
+            cell(mut v, "back", "<", .Back, false)
+            cell(mut v, "div", "/", .Op(.Div), true)
+        }
+        v.row(tui.Box { gap: 1 }) { mut v =>
+            cell(mut v, "7", "7", .Digit(7), false)
+            cell(mut v, "8", "8", .Digit(8), false)
+            cell(mut v, "9", "9", .Digit(9), false)
+            cell(mut v, "mul", "*", .Op(.Mul), true)
+        }
+        v.row(tui.Box { gap: 1 }) { mut v =>
+            cell(mut v, "4", "4", .Digit(4), false)
+            cell(mut v, "5", "5", .Digit(5), false)
+            cell(mut v, "6", "6", .Digit(6), false)
+            cell(mut v, "sub", "-", .Op(.Sub), true)
+        }
+        v.row(tui.Box { gap: 1 }) { mut v =>
+            cell(mut v, "1", "1", .Digit(1), false)
+            cell(mut v, "2", "2", .Digit(2), false)
+            cell(mut v, "3", "3", .Digit(3), false)
+            cell(mut v, "add", "+", .Op(.Add), true)
+        }
+        v.row(tui.Box { gap: 1 }) { mut v =>
+            cell(mut v, "sign", "+/-", .Sign, false)
+            cell(mut v, "0", "0", .Digit(0), false)
+            cell(mut v, "point", ".", .Point, false)
+            cell(mut v, "eq", "=", .Eq, true)
+        }
+        v.text("0-9 . + - * / Enter Esc Backspace  ·  q sale", .{ dim: true })
+    }
+}
+
+fn refresh(mut s: State) {
+    line(s.calc, mut s.line)
+}
+
+fn apply(mut s: State, move msg: Msg) -> tui.Action {
+    match move msg {
+        .Digit(d) => press_digit(mut s.calc, d)
+        .Point => press_point(mut s.calc)
+        .Op(op) => press_op(mut s.calc, op)
+        .Eq => press_equals(mut s.calc)
+        .Clear => clear(mut s.calc)
+        .ClearEntry => clear_entry(mut s.calc)
+        .Back => backspace(mut s.calc)
+        .Sign => negate(mut s.calc)
+        .Percent => percent(mut s.calc)
+    }
+    refresh(mut s)
+    .Redraw
+}
+
+fn key_msg(ev: terminal.Event) -> Option<Msg> {
+    for c in "0123456789".chars() {
+        if tui.matches_chord(tui.chord(c, 0), ev) {
+            return .Some(Msg.Digit(c.to_u8() - 48u8))
+        }
+    }
+    if tui.matches_chord(tui.chord('.', 0), ev) { return .Some(Msg.Point) }
+    if tui.matches_chord(tui.chord(',', 0), ev) { return .Some(Msg.Point) }
+    if tui.matches_chord(tui.chord('+', 0), ev) { return .Some(Msg.Op(.Add)) }
+    if tui.matches_chord(tui.chord('-', 0), ev) { return .Some(Msg.Op(.Sub)) }
+    if tui.matches_chord(tui.chord('*', 0), ev) { return .Some(Msg.Op(.Mul)) }
+    if tui.matches_chord(tui.chord('/', 0), ev) { return .Some(Msg.Op(.Div)) }
+    if tui.matches_chord(tui.chord('%', 0), ev) { return .Some(Msg.Percent) }
+    if tui.matches_chord(tui.chord(terminal.KEY_ENTER, 0), ev) { return .Some(Msg.Eq) }
+    if tui.matches_chord(tui.chord(terminal.KEY_ESCAPE, 0), ev) { return .Some(Msg.Clear) }
+    if tui.matches_chord(tui.chord(terminal.KEY_BACKSPACE, 0), ev) { return .Some(Msg.Back) }
+    .None
+}
+
+fn on_key(mut s: State, ev: terminal.Event, _bytes: [u8]) -> tui.Action {
+    if tui.matches_chord(tui.chord('q', 0), ev) { return .Quit }
+    match key_msg(ev) {
+        .Some(msg) => apply(mut s, msg)
+        .None => .None
+    }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, std.os.Libc, std.os.ExitCleanup, terminal.HostSys, terminal.TermWakeCtlSys } {
+        let config = tui.RunConfig { title: "calculadora" }
+        let rt = tui.Runtime.new<Msg>(48, 16, ui.tokens.Theme.Dark, terminal.caps_from_env(), config)
+        let wake = terminal.WakeChannel.open()
+        defer terminal.WakeChannel.close(move wake)
+        let inbox = std.sync.Channel.new<Msg>(16)
+        defer std.sync.Channel.release(inbox)
+
+        let state = State { calc: Calc.new(), line: std.bytes.Bytes.new() }
+        refresh(mut state)
+        let status = tui.run(
+            mut rt, mut state, config, wake, inbox,
+            { mut s, mut v => draw(s, mut v) },
+            { mut s, move msg => apply(mut s, msg) },
+            { mut s, ev, bytes => on_key(mut s, ev, bytes) },
+        )
+        if status == 0 { 0 } else { 1 }
+    }
+}

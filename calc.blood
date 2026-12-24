@@ -1,0 +1,229 @@
+namespace calculadora
+
+// Calculadora básica: enteros fijos con escala 10^6, sin coma flotante.
+
+@derive(Copy, Eq)
+pub enum Op { Add, Sub, Mul, Div }
+
+const SCALE: i64 = 1_000_000
+const SCALE_F: f64 = 1_000_000.0
+const MAX_DIGITS: i64 = 1_000_000_000_000
+const MAX_DECIMALS: u8 = 6
+
+@derive(Copy)
+pub struct Calc {
+    acc: i64 = 0,
+    mantissa: i64 = 0,
+    decimals: u8 = 0,
+    pointed: bool = false,
+    typing: bool = false,
+    pending: Option<Op> = .None,
+    error: bool = false,
+}
+
+pub fn Calc.new() -> Calc { Calc {} }
+
+pub fn press_digit(mut c: Calc, d: u8) {
+    if c.error { clear(mut c) }
+    if !c.typing {
+        c.mantissa = 0
+        c.decimals = 0
+        c.pointed = false
+        c.typing = true
+    }
+    if c.pointed && c.decimals >= MAX_DECIMALS { return }
+    if abs(c.mantissa) >= MAX_DIGITS { return }
+    c.mantissa = c.mantissa * 10 + d.to_i64()
+    if c.pointed { c.decimals += 1 }
+}
+
+pub fn press_point(mut c: Calc) {
+    if c.error { clear(mut c) }
+    if !c.typing {
+        c.mantissa = 0
+        c.decimals = 0
+        c.typing = true
+    }
+    c.pointed = true
+}
+
+pub fn press_op(mut c: Calc, move op: Op) {
+    if c.error { return }
+    if c.typing {
+        let v = entry_value(c)
+        match c.pending {
+            .None => c.acc = v
+            .Some(p) => match combine(c.acc, v, p) {
+                .Some(r) => c.acc = r
+                .None => {
+                    c.error = true
+                    c.acc = 0
+                }
+            }
+        }
+        c.typing = false
+        c.pointed = false
+    }
+    if !c.error { c.pending = .Some(op) }
+}
+
+pub fn press_equals(mut c: Calc) {
+    if c.error { return }
+    let v = if c.typing { entry_value(c) } else { c.acc }
+    match c.pending {
+        .None => c.acc = v
+        .Some(p) => match combine(c.acc, v, p) {
+            .Some(r) => c.acc = r
+            .None => {
+                c.error = true
+                c.acc = 0
+            }
+        }
+    }
+    c.typing = false
+    c.pointed = false
+    c.pending = .None
+}
+
+pub fn clear(mut c: Calc) {
+    c.acc = 0
+    c.mantissa = 0
+    c.decimals = 0
+    c.pointed = false
+    c.typing = false
+    c.pending = .None
+    c.error = false
+}
+
+pub fn clear_entry(mut c: Calc) {
+    if c.error {
+        clear(mut c)
+        return
+    }
+    c.mantissa = 0
+    c.decimals = 0
+    c.pointed = false
+    c.typing = true
+}
+
+pub fn backspace(mut c: Calc) {
+    if c.error {
+        clear(mut c)
+        return
+    }
+    if !c.typing {
+        c.mantissa = c.acc / SCALE
+        c.decimals = 0
+        c.pointed = false
+        c.typing = true
+    }
+    c.mantissa = c.mantissa / 10
+    if c.decimals > 0 { c.decimals -= 1 }
+}
+
+pub fn negate(mut c: Calc) {
+    if c.error { return }
+    if c.typing { c.mantissa = -c.mantissa } else { c.acc = -c.acc }
+}
+
+pub fn percent(mut c: Calc) {
+    if c.error { return }
+    let v = if c.typing { entry_value(c) } else { c.acc }
+    c.acc = v / 100
+    c.typing = false
+    c.pointed = false
+}
+
+pub fn line(c: Calc, mut out: std.bytes.Bytes) {
+    out.clear()
+    if c.error {
+        out.push_str("error")
+        return
+    }
+    if c.typing {
+        let m = abs(c.mantissa)
+        let p = pow10(c.decimals)
+        if c.mantissa < 0 { out.push_str("-") }
+        out.push_i64(m / p)
+        if c.pointed {
+            out.push_str(".")
+            if c.decimals > 0 { push_pad(mut out, m % p, c.decimals) }
+        }
+        return
+    }
+    format_scaled(c.acc, mut out)
+}
+
+priv fn entry_value(c: Calc) -> i64 {
+    c.mantissa * SCALE / pow10(c.decimals)
+}
+
+priv fn combine(a: i64, b: i64, op: Op) -> Option<i64> {
+    match op {
+        .Add => .Some(a + b)
+        .Sub => .Some(a - b)
+        .Mul => .Some(round_scaled(to_f64(a) * to_f64(b) / SCALE_F))
+        .Div => if b == 0 {
+            .None
+        } else {
+            .Some(round_scaled(to_f64(a) / to_f64(b) * SCALE_F))
+        }
+    }
+}
+
+priv fn to_f64(v: i64) -> f64 { v.to_f64() }
+
+priv fn round_scaled(x: f64) -> i64 {
+    if x >= 0.0 { (x + 0.5).to_i64() } else { (x - 0.5).to_i64() }
+}
+
+priv fn format_scaled(v: i64, mut out: std.bytes.Bytes) {
+    let a = abs(v)
+    if v < 0 { out.push_str("-") }
+    out.push_i64(a / SCALE)
+    let frac = a % SCALE
+    if frac == 0 { return }
+    let t = frac
+    let width = MAX_DECIMALS
+    while t % 10 == 0 {
+        t = t / 10
+        width -= 1
+    }
+    out.push_str(".")
+    push_pad(mut out, t, width)
+}
+
+priv fn push_pad(mut out: std.bytes.Bytes, v: i64, width: u8) {
+    let k = digits(v)
+    let i = k
+    while i < width {
+        out.push_str("0")
+        i += 1
+    }
+    out.push_i64(v)
+}
+
+priv fn digits(v: i64) -> u8 {
+    let a = abs(v)
+    let n: u8 = 1
+    let t = a
+    while t >= 10 {
+        t = t / 10
+        n += 1
+    }
+    n
+}
+
+priv fn pow10(n: u8) -> i64 {
+    let r: i64 = 1
+    let i: u8 = 0
+    while i < n {
+        r = r * 10
+        i += 1
+    }
+    r
+}
+
+priv fn abs(v: i64) -> i64 {
+    if v < 0 { -v } else { v }
+}

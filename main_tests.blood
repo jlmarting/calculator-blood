@@ -1,0 +1,64 @@
+namespace calculadora
+
+fn key(code: u32) -> terminal.Event {
+    terminal.Event.Key { code, mods: 0, kind: terminal.KEY_PRESS }
+}
+
+fn fresh() -> State {
+    let s = State { calc: Calc.new(), line: std.bytes.Bytes.new() }
+    refresh(mut s)
+    s
+}
+
+fn shown(s: State) -> str {
+    let b = std.bytes.Bytes.new()
+    line(s.calc, mut b)
+    b.to_str() ?? ""
+}
+
+test "teclado suma" {
+    let s = fresh()
+    let _ = on_key(mut s, key('2'), [])
+    let _ = on_key(mut s, key('+'), [])
+    let _ = on_key(mut s, key('3'), [])
+    let _ = on_key(mut s, key(terminal.KEY_ENTER), [])
+    assert shown(s) == "5"
+}
+
+test "teclado borra con escape" {
+    let s = fresh()
+    let _ = on_key(mut s, key('9'), [])
+    let _ = on_key(mut s, key('9'), [])
+    let _ = on_key(mut s, key(terminal.KEY_ESCAPE), [])
+    assert shown(s) == "0"
+}
+
+test "teclado retrocede" {
+    let s = fresh()
+    let _ = on_key(mut s, key('1'), [])
+    let _ = on_key(mut s, key('2'), [])
+    let _ = on_key(mut s, key(terminal.KEY_BACKSPACE), [])
+    assert shown(s) == "1"
+}
+
+test "q sale" {
+    let s = fresh()
+    assert on_key(mut s, key('q'), []) is .Quit
+}
+
+test "dibuja la rejilla" {
+    let s = fresh()
+    let app = tui.TestApp.new<Msg>(40, 14)
+    let _ = app.draw { mut v => draw(s, mut v) }
+    assert app.contains("AC")
+    assert app.contains("7")
+    assert app.contains("0")
+    assert app.contains("=")
+}
+
+test "bytes planos decodifican a Key" {
+    let app = tui.TestApp.new<Msg>(40, 14)
+    let evs = app.feed_bytes("2")
+    assert evs.len() == 1
+    assert tui.matches_chord(tui.chord('2', 0), evs[0])
+}

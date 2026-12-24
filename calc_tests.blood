@@ -1,0 +1,151 @@
+namespace calculadora
+
+fn expect(c: Calc, want: str) {
+    let b = std.bytes.Bytes.new()
+    line(c, mut b)
+    assert (b.to_str() ?? "") == want
+}
+
+test "suma" {
+    let c = Calc.new()
+    press_digit(mut c, 2)
+    press_op(mut c, .Add)
+    press_digit(mut c, 3)
+    press_equals(mut c)
+    expect(c, "5")
+}
+
+test "resta" {
+    let c = Calc.new()
+    press_digit(mut c, 9)
+    press_op(mut c, .Sub)
+    press_digit(mut c, 4)
+    press_equals(mut c)
+    expect(c, "5")
+}
+
+test "multiplicacion" {
+    let c = Calc.new()
+    press_digit(mut c, 6)
+    press_op(mut c, .Mul)
+    press_digit(mut c, 7)
+    press_equals(mut c)
+    expect(c, "42")
+}
+
+test "division" {
+    let c = Calc.new()
+    press_digit(mut c, 8)
+    press_op(mut c, .Div)
+    press_digit(mut c, 2)
+    press_equals(mut c)
+    expect(c, "4")
+}
+
+test "division por cero es error" {
+    let c = Calc.new()
+    press_digit(mut c, 7)
+    press_op(mut c, .Div)
+    press_digit(mut c, 0)
+    press_equals(mut c)
+    expect(c, "error")
+}
+
+test "decimales" {
+    let c = Calc.new()
+    press_digit(mut c, 1)
+    press_point(mut c)
+    press_digit(mut c, 5)
+    press_op(mut c, .Add)
+    press_digit(mut c, 2)
+    press_point(mut c)
+    press_digit(mut c, 2)
+    press_digit(mut c, 5)
+    press_equals(mut c)
+    expect(c, "3.75")
+}
+
+test "borrar todo" {
+    let c = Calc.new()
+    press_digit(mut c, 4)
+    press_digit(mut c, 2)
+    clear(mut c)
+    expect(c, "0")
+}
+
+test "borrar entrada conserva el acumulador" {
+    let c = Calc.new()
+    press_digit(mut c, 5)
+    press_op(mut c, .Add)
+    press_digit(mut c, 2)
+    clear_entry(mut c)
+    press_digit(mut c, 3)
+    press_equals(mut c)
+    expect(c, "8")
+}
+
+test "retroceso" {
+    let c = Calc.new()
+    press_digit(mut c, 1)
+    press_digit(mut c, 2)
+    press_digit(mut c, 3)
+    backspace(mut c)
+    expect(c, "12")
+}
+
+test "cambio de signo" {
+    let c = Calc.new()
+    press_digit(mut c, 5)
+    negate(mut c)
+    expect(c, "-5")
+}
+
+test "porcentaje" {
+    let c = Calc.new()
+    press_digit(mut c, 5)
+    press_digit(mut c, 0)
+    percent(mut c)
+    expect(c, "0.5")
+}
+
+test "operaciones encadenadas" {
+    let c = Calc.new()
+    press_digit(mut c, 2)
+    press_op(mut c, .Add)
+    press_digit(mut c, 3)
+    press_op(mut c, .Mul)
+    press_digit(mut c, 4)
+    press_equals(mut c)
+    expect(c, "20")
+}
+
+test "segundo punto ignorado" {
+    let c = Calc.new()
+    press_digit(mut c, 1)
+    press_point(mut c)
+    press_digit(mut c, 5)
+    press_point(mut c)
+    press_digit(mut c, 5)
+    expect(c, "1.55")
+}
+
+test "tras error un digito limpia" {
+    let c = Calc.new()
+    press_digit(mut c, 7)
+    press_op(mut c, .Div)
+    press_digit(mut c, 0)
+    press_equals(mut c)
+    press_digit(mut c, 3)
+    expect(c, "3")
+}
+
+test "multiplicacion decimal" {
+    let c = Calc.new()
+    press_digit(mut c, 1)
+    press_point(mut c)
+    press_digit(mut c, 5)
+    press_op(mut c, .Mul)
+    press_digit(mut c, 4)
+    press_equals(mut c)
+    expect(c, "6")
+}
