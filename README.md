@@ -46,4 +46,4 @@ A single-file, offline workshop for developers arriving from C# walks through ho
 calculator was built — one difference per step, with the C# reflex, the Blood reality, the
 exact compiler message it triggers, and what the difference buys a developer and an agent:
 [docs/workshop-from-csharp.html](docs/workshop-from-csharp.html) (open it in a browser; no
-network needed).
+network needed). Also available in Spanish: [docs/workshop-from-csharp-es.html](docs/workshop-from-csharp-es.html).

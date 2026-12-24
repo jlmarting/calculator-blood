@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>De C# a Blood: construye una calculadora y siente dónde difieren los lenguajes — taller</title>
+<style>
+
+  /* ===================================================================
+     Sistema visual «papel». No cambies los tokens: cambia el contenido.
+     Bloques disponibles: .gate · .brief · .fact · .agenda · .map
+     .tbl-wrap/table · figure · fieldset.q · dl.glosario
+     =================================================================== */
+  :root {
+    --paper: #fbfaf7; --card: #ffffff; --ink: #1f2933; --muted: #5b6773;
+    --line: #d9d4ca; --line-2: #b9b3a6;
+    --teal: #0f766e; --teal-soft: #e6f2f0;
+    --amber: #b45309; --amber-soft: #fdf3e3;
+    --red: #b91c1c; --red-soft: #fbeaea;
+    --blue: #1d4ed8; --blue-soft: #e8eefc;
+    --violet: #6d28d9; --violet-soft: #f1ecfd;
+    --grey: #6b7280; --grey-soft: #f1f0ec;
+    --code: #1b2430; --code-ink: #e8edf3;
+    /* tema de los SVG compilados con Pele (assets/mermaid2svg.mjs) */
+    --pele-bg: transparent; --pele-fg: #1f2933; --pele-muted: #5b6773;
+    --pele-line: #c9c3b6; --pele-surface: #f5f2ea; --pele-surface-alt: #ece7db;
+    --pele-border: #d9d4ca; --pele-accent: #0f766e; --pele-radius: 6px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--paper); color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    line-height: 1.6; font-size: 16px; -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 40px 26px 90px; }
+  a { color: var(--teal); text-underline-offset: 2px; }
+  code, pre { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; }
+
+  /* ---------- cabecera ---------- */
+  header.hero { border-bottom: 1px solid var(--line); padding-bottom: 26px; margin-bottom: 26px; }
+  .kicker { text-transform: uppercase; letter-spacing: .14em; font-size: 11.5px; font-weight: 700; color: var(--teal); margin: 0 0 10px; }
+  h1 { font-size: 34px; line-height: 1.15; margin: 0 0 10px; letter-spacing: -.015em; }
+  .lead { font-size: 17.5px; color: var(--muted); margin: 0 0 18px; max-width: 74ch; }
+  .meta { display: flex; flex-wrap: wrap; gap: 8px 14px; font-size: 13px; color: var(--muted); }
+  .meta span::before { content: "·"; margin-right: 12px; color: var(--line-2); }
+  .meta span:first-child::before { content: none; margin: 0; }
+  .gate { margin: 24px 0 0; padding: 16px 18px; background: var(--teal-soft); border-left: 3px solid var(--teal); border-radius: 4px; font-size: 14.5px; }
+  .gate b { color: var(--teal); }
+  .gate p { margin: 0; }
+  .gate p + p { margin-top: 6px; color: var(--muted); }
+
+  nav.toc { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 34px; }
+  nav.toc a { font-size: 13px; text-decoration: none; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; background: var(--card); }
+  nav.toc a:hover { border-color: var(--teal); color: var(--teal); }
+
+  /* ---------- secciones ---------- */
+  section { margin: 0 0 52px; scroll-margin-top: 20px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .12em; color: var(--muted); font-weight: 700; margin: 0 0 4px; border-top: 1px solid var(--line); padding-top: 18px; }
+  h2 .n { color: var(--teal); margin-right: 8px; }
+  .h2sub { font-size: 22px; font-weight: 650; line-height: 1.3; margin: 0 0 18px; letter-spacing: -.01em; }
+
+  /* ---------- contexto ---------- */
+  .brief { background: var(--card); border: 1px solid var(--line); border-left: 3px solid var(--teal); border-radius: 6px; padding: 6px 22px 18px; margin: 0 0 46px; }
+  .brief > h2 { border-top: none; padding-top: 6px; }
+  .brief .h2sub { margin-bottom: 4px; }
+  .brief-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 2px 34px; }
+  .brief h3 { font-size: 14px; margin: 15px 0 3px; color: var(--teal); }
+  .brief p { margin: 0; font-size: 14.5px; color: #39434e; }
+  .brief b { color: var(--ink); }
+  .brief-read { margin-top: 16px !important; padding-top: 12px; border-top: 1px dashed var(--line); font-size: 13.5px !important; color: var(--muted) !important; }
+  .glance { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 10px; margin-top: 18px; padding-top: 16px; border-top: 1px dashed var(--line); }
+  .glance-card { background: #fffdf9; border: 1px solid var(--line); border-radius: 5px; padding: 10px 12px; }
+  .glance-card h4 { margin: 0 0 4px; font-size: 13.5px; }
+  .glance-card h4 .p { margin-right: 4px; vertical-align: 1px; }
+  .glance-card p { font-size: 13px; }
+
+  .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+  .fact { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 16px 18px; }
+  .fact .big { font-size: 26px; font-weight: 700; letter-spacing: -.02em; line-height: 1.1; }
+  .fact .big small { font-size: 14px; font-weight: 600; color: var(--muted); letter-spacing: 0; }
+  .fact h3 { font-size: 14px; margin: 2px 0 8px; color: var(--muted); font-weight: 600; }
+  .fact p { margin: 0; font-size: 14px; }
+  .fact p + p { margin-top: 6px; color: var(--muted); }
+
+  .agenda { list-style: none; padding: 0; margin: 20px 0 0; border-top: 1px solid var(--line); }
+  .agenda li { border-bottom: 1px solid var(--line); padding: 11px 0; display: flex; gap: 12px; align-items: baseline; }
+  .agenda .qid { font-family: ui-monospace, monospace; font-size: 12px; font-weight: 700; color: var(--teal); background: var(--teal-soft); border-radius: 4px; padding: 2px 6px; flex: none; }
+  .agenda .qt { font-weight: 600; }
+  .agenda .qw { color: var(--muted); font-size: 13.5px; }
+  .agenda a { margin-left: auto; font-size: 13px; text-decoration: none; flex: none; }
+
+  /* ---------- mapa de fichas ---------- */
+  .map-note { font-size: 13.5px; color: var(--muted); margin: -6px 0 16px; }
+  .map { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+  .map-card { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px 12px; }
+  .map-card.key { border-color: var(--teal); box-shadow: inset 3px 0 0 var(--teal); }
+  .chips { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+  .chip { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; font-weight: 700; padding: 2px 7px; border-radius: 3px; background: var(--grey-soft); color: var(--muted); }
+  .chip.t-prop { background: var(--violet-soft); color: var(--violet); }
+  .chip.t-round { background: var(--blue-soft); color: var(--blue); }
+  .chip.t-plan { background: var(--amber-soft); color: var(--amber); }
+  .map-card h3 { font-size: 15px; margin: 0 0 6px; line-height: 1.35; }
+  .map-card h3 .ref { font-family: ui-monospace, monospace; font-size: 11.5px; color: var(--muted); font-weight: 400; }
+  .map-card p { margin: 0; font-size: 13.5px; }
+  .map-card p + p { margin-top: 5px; }
+  .map-card .said { color: var(--muted); }
+  .map-card .said b { color: var(--ink); font-weight: 600; }
+
+  /* ---------- tabla ---------- */
+  .tbl-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--card); }
+  table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+  thead th { text-align: left; font-size: 11.5px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 700; padding: 10px 12px; border-bottom: 1px solid var(--line); background: #f7f5ef; white-space: nowrap; }
+  tbody td { padding: 9px 12px; border-bottom: 1px solid #ece8df; vertical-align: top; }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr.hl { background: #fffaf0; }
+  td.num { font-family: ui-monospace, monospace; font-size: 12.5px; white-space: nowrap; }
+  .dim { color: var(--muted); font-size: 12px; }
+  .p { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .04em; padding: 2px 7px; border-radius: 3px; white-space: nowrap; }
+  .p.hecho { background: var(--teal-soft); color: var(--teal); }
+  .p.t1 { background: var(--violet-soft); color: var(--violet); }
+  .p.b0 { background: var(--amber-soft); color: var(--amber); }
+  .p.na { background: var(--grey-soft); color: var(--grey); }
+  .p.red { background: var(--red-soft); color: var(--red); }
+
+  /* ---------- figura ---------- */
+  figure.diagram { margin: 20px 0 0; padding: 18px 16px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 6px; }
+  figure.diagram svg { display: block; margin: 0 auto; max-width: 100%; height: auto; }
+  figcaption { font-size: 13px; color: var(--muted); margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
+  figcaption b { color: var(--ink); }
+  .chart { margin-top: 18px; }
+  .chart svg { width: 100%; height: auto; display: block; }
+  .chart-cap { font-size: 12.5px; color: var(--muted); margin: 6px 0 0; }
+
+  /* ---------- formulario (solo género decisiones) ---------- */
+  fieldset.q { border: 1px solid var(--line); border-radius: 6px; background: var(--card); margin: 0 0 14px; padding: 12px 18px 16px; }
+  fieldset.q legend { padding: 0 8px; line-height: 1.45; }
+  legend { font-size: 16px; font-weight: 650; }
+  .qnum { font-family: ui-monospace, monospace; font-size: 12px; font-weight: 700; color: var(--teal); background: var(--teal-soft); border-radius: 4px; padding: 2px 7px; margin-right: 8px; vertical-align: 2px; }
+  .ctx { font-size: 13.5px; color: var(--muted); margin: 0 0 12px; max-width: 78ch; }
+  .ctx b { color: var(--ink); font-weight: 600; }
+  label.opt { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid transparent; border-radius: 5px; cursor: pointer; font-size: 14.5px; margin: 0 0 4px; }
+  label.opt:hover { background: #f8f6f0; border-color: var(--line); }
+  label.opt:focus-within { border-color: var(--teal); }
+  label.opt input { margin: 5px 0 0; flex: none; accent-color: var(--teal); width: 16px; height: 16px; }
+  label.opt span { flex: 1; }
+  label.opt b { font-weight: 650; }
+  label.opt .why { display: block; color: var(--muted); font-size: 12.5px; }
+  label.note-label { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 700; margin-top: 12px; }
+  textarea { display: block; width: 100%; margin-top: 6px; padding: 8px 10px; font: inherit; font-size: 14px; color: var(--ink); background: #fdfcf9; border: 1px solid var(--line); border-radius: 5px; resize: vertical; min-height: 46px; }
+  textarea:focus { outline: 2px solid var(--teal-soft); border-color: var(--teal); }
+  .fb-bar { position: sticky; bottom: 16px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; padding: 12px 14px; background: #fffdf8; border: 1px solid var(--line-2); border-radius: 8px; box-shadow: 0 6px 18px rgba(31, 41, 51, .08); }
+  .progress { font-size: 13px; color: var(--muted); margin: 0; }
+  .progress b { color: var(--ink); }
+  .btn { font: inherit; font-size: 14px; font-weight: 600; padding: 8px 14px; border-radius: 6px; border: 1px solid var(--line-2); background: var(--card); color: var(--ink); cursor: pointer; }
+  .btn:hover { border-color: var(--teal); color: var(--teal); }
+  .btn.primary { background: var(--teal); border-color: var(--teal); color: #fff; }
+  .btn.primary:hover { background: #0b5f59; color: #fff; }
+  .toast { font-size: 13px; color: var(--teal); font-weight: 600; min-height: 1em; }
+  .fb-hint { font-size: 12.5px; color: var(--muted); margin: 10px 0 0; }
+  .fb-hint code { background: var(--grey-soft); padding: 1px 5px; border-radius: 3px; font-size: 12px; }
+
+  /* ---------- anexos ---------- */
+  details { background: var(--card); border: 1px solid var(--line); border-radius: 6px; margin: 0 0 10px; padding: 0 16px; }
+  details[open] { padding-bottom: 14px; }
+  summary { cursor: pointer; padding: 12px 0; font-weight: 600; font-size: 14.5px; list-style: none; display: flex; align-items: center; gap: 8px; }
+  summary::-webkit-details-marker { display: none; }
+  summary::before { content: "▸"; color: var(--teal); font-size: 12px; transition: transform .15s; }
+  details[open] summary::before { transform: rotate(90deg); }
+  details .body { font-size: 13.5px; }
+  pre { background: var(--code); color: var(--code-ink); padding: 14px 16px; border-radius: 5px; overflow-x: auto; font-size: 12px; line-height: 1.55; margin: 0 0 10px; }
+  details table { font-size: 13px; }
+  details thead th { background: transparent; }
+
+  /* ---------- glosario ---------- */
+  dl.glosario { display: grid; grid-template-columns: minmax(150px, 210px) 1fr; gap: 11px 24px; margin: 0; font-size: 14px; }
+  dl.glosario dt { font-weight: 650; color: var(--ink); line-height: 1.35; }
+  dl.glosario dd { margin: 0; color: #39434e; }
+  dl.glosario dd code { font-size: 12.5px; }
+  .glosario-note { margin-top: 22px; font-size: 13px; color: var(--muted); }
+
+  footer.end { border-top: 1px solid var(--line); margin-top: 40px; padding-top: 16px; font-size: 12.5px; color: var(--muted); }
+  footer.end p { margin: 0 0 6px; }
+  footer.end code { font-size: 11.5px; }
+
+  @media (max-width: 620px) {
+    h1 { font-size: 26px; } .wrap { padding: 26px 16px 70px; } .h2sub { font-size: 19px; }
+    .brief-grid, .glance { grid-template-columns: 1fr; }
+    dl.glosario { grid-template-columns: 1fr; gap: 3px; }
+    dl.glosario dt { margin-top: 10px; } dl.glosario dd { margin-bottom: 4px; }
+  }
+  @media print {
+    .fb-bar, nav.toc, .toast { display: none; }
+    body { background: #fff; } section { break-inside: avoid-page; }
+    a { color: inherit; text-decoration: none; }
+  }
+
+/* ---------- taller: comparativa C# / Blood, pasos y ejercicios ---------- */
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 14px 0 0; }
+@media (max-width: 760px) { .cols { grid-template-columns: 1fr; } }
+.lang { border: 1px solid var(--line); border-radius: 6px; background: var(--card); overflow: hidden; }
+.lang .tag { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; font-weight: 700; padding: 6px 12px; }
+.lang.cs .tag { background: var(--blue-soft); color: var(--blue); }
+.lang.bl .tag { background: var(--teal-soft); color: var(--teal); }
+.lang pre { margin: 0; border-radius: 0; font-size: 12.5px; }
+.lang.cs pre { background: #232a36; }
+.step { border-top: 1px solid var(--line); padding-top: 18px; }
+.step h2 .n { font-family: ui-monospace, monospace; }
+.why { background: var(--card); border-left: 3px solid var(--blue); border-radius: 4px; padding: 10px 14px; margin: 14px 0 0; font-size: 14px; }
+.why b { color: var(--blue); }
+.fric { margin: 12px 0 0; font-size: 13.5px; color: #39434e; }
+.fric .b { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; white-space: nowrap; margin-right: 8px; vertical-align: 1px; }
+.b.low { background: var(--teal-soft); color: var(--teal); }
+.b.mid { background: var(--amber-soft); color: var(--amber); }
+.b.high { background: var(--red-soft); color: var(--red); }
+.buys { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px 0 0; }
+@media (max-width: 620px) { .buys { grid-template-columns: 1fr; } }
+.buys > div { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px; font-size: 13.5px; }
+.buys h4 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
+.buys p { margin: 0; }
+.two { display: grid; grid-template-columns: 2fr 1fr; gap: 18px; align-items: start; }
+@media (max-width: 860px) { .two { grid-template-columns: 1fr; } }
+.chk { list-style: none; padding: 0; margin: 10px 0 0; }
+.chk li { position: relative; padding-left: 24px; margin: 0 0 7px; font-size: 14px; }
+.chk li::before { content: "✓"; position: absolute; left: 0; top: 0; color: var(--teal); font-weight: 700; }
+.ex { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 16px 20px; margin: 0 0 14px; }
+.ex h3 { margin: 0 0 4px; font-size: 16px; }
+.ex .time { font-size: 12px; color: var(--muted); font-weight: 600; }
+.ex .cp { margin: 10px 0 0; padding: 8px 12px; background: var(--teal-soft); border-radius: 4px; font-size: 13.5px; }
+.ex .cp b { color: var(--teal); }
+.ex .rescue { font-size: 13px; color: var(--muted); margin: 8px 0 0; }
+.ex .rescue code { background: var(--grey-soft); padding: 1px 5px; border-radius: 3px; }
+.kbd { font-family: ui-monospace, monospace; font-size: 12px; background: var(--grey-soft); border: 1px solid var(--line); border-radius: 3px; padding: 1px 5px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <p class="kicker">Taller · De C# a Blood · 2026-12-24</p>
+  <h1>De C# a Blood: construye una calculadora y siente dónde difieren los lenguajes</h1>
+  <p class="lead">Siete pasos cortos por un proyecto real y publicado: una calculadora de cuatro operaciones con interfaz de terminal. En cada paso ves el reflejo de C#, la realidad de Blood, el error con el que tropiezas y lo que esa diferencia te da — como desarrollador y como agente que maneja un compilador.</p>
+  <div class="meta">
+    <span>Taller · con las manos en el teclado · acaba en checkpoint</span>
+    <span>60–75 min</span>
+    <span>7 pasos · 5 ejercicios</span>
+    <span>glosario de 20 términos</span>
+    <span>un solo fichero · sin red</span>
+  </div>
+  <div class="gate">
+    <p><b>Qué es:</b> una visita guiada con las manos en el teclado — clonar un repo pequeño, ejecutar sus tests, romperlo a propósito, leer los diagnósticos y abrir la app.</p>
+    <p><b>Qué no es:</b> una referencia del lenguaje. Es el conjunto de diferencias que de verdad muerden al llegar desde un lenguaje gestionado.</p>
+  </div>
+</header>
+
+<nav class="toc" aria-label="Índice">
+  <a href="#contexto">0 · Contexto</a>
+  <a href="#resultados">1 · Qué te llevas</a>
+  <a href="#antes">2 · Antes de la sesión</a>
+  <a href="#paso1">S1 · Manifiesto</a>
+  <a href="#paso2">S2 · Valores</a>
+  <a href="#paso3">S3 · Mutación</a>
+  <a href="#paso4">S4 · Números y texto</a>
+  <a href="#paso5">S5 · Tests</a>
+  <a href="#paso6">S6 · La cáscara de UI</a>
+  <a href="#paso7">S7 · Efectos</a>
+  <a href="#ejercicios">Ejercicios</a>
+  <a href="#chuleta">Chuleta</a>
+  <a href="#bordes">Bordes</a>
+  <a href="#glosario">Glosario</a>
+</nav>
+
+<!-- ===== 0 · CONTEXTO ===== -->
+<section id="contexto" class="brief">
+  <h2><span class="n">0</span>Contexto en 60 segundos</h2>
+  <p class="h2sub">Qué es Blood, qué construimos y por qué a un desarrollador de C# la mitad le sonará.</p>
+  <div class="brief-grid">
+    <div><h3>Qué es Blood</h3><p>Un lenguaje de sistemas que compila a código nativo y a WebAssembly. Es <b>self-hosting</b>: compilador, biblioteca estándar y paquetes de UI están escritos en Blood. Sin recolector de basura — el ownership se comprueba en compilación, sin anotaciones de vida. Está en <b>pre-alpha</b>: sin compatibilidad hacia atrás antes de 1.0, y algunas esquinas (criptografía, TLS, Windows) no son aptas para producción y lo dicen.</p></div>
+    <div><h3>Qué construyes</h3><p>Una calculadora: cuatro operaciones, decimales, cambio de signo, porcentaje, AC/C, retroceso, teclado y ratón. La interfaz es una UI de terminal de <code>pkg/tui</code> (el toolkit que viene con el lenguaje), así que no hay bibliotecas nativas que instalar. Es el proyecto publicado <code>calculator-blood</code>: dos ficheros de código, dos de tests, 24 tests, toolchain 0.0.22.</p></div>
+    <div><h3>Por qué C# es buen punto de partida</h3><p>Ambos son de tipado estático con genéricos, enums, pattern matching y un <code>namespace</code> familiar. Lo que cambia es dónde pone el coste el lenguaje: <b>quién puede mutar</b>, <b>qué posee un valor</b> y <b>qué código puede tocar el mundo</b>. Esas tres preguntas guían casi todos los pasos.</p></div>
+    <div><h3>Cómo se lee esta página</h3><p>Cada paso tiene la misma forma: <b>reflejo C#</b> (lo que escribirías primero) junto a <b>Blood</b> (lo que compila), un <b>porqué</b>, un nivel de <b>fricción</b> con el texto literal del diagnóstico y <b>qué te da</b> a un humano y a un agente. Los ejercicios están juntos al final; el glosario, al cierre.</p></div>
+  </div>
+  <div class="glance">
+    <div class="glance-card">
+      <h4><span class="p hecho">tool</span> Toolchain · el compilador que fijas</h4>
+      <p>Blood se distribuye como toolchains versionadas (aquí <code>0.0.22</code>). Los paquetes del lenguaje de los que dependes se descargan <b>a la versión de tu compilador</b>, no a lo que un registro diga que es «lo último».</p>
+    </div>
+    <div class="glance-card">
+      <h4><span class="p b0">tool</span> Store · la caché incremental</h4>
+      <p><code>.blood/store</code> es el índice en disco que <code>blood</code> construye la primera vez que lo ejecutas en un proyecto. Es lo que hace rápidos <code>blood check</code> y <code>blood test</code> en la segunda pasada; git lo ignora.</p>
+    </div>
+    <div class="glance-card">
+      <h4><span class="p t1">concepto</span> Slug · el nombre de una regla del compilador</h4>
+      <p>Todo rechazo empieza por un identificador estable como <code>old_syntax</code> o <code>moved_read_param</code>. Es la llave para buscar en el compilador el motivo detrás del error.</p>
+    </div>
+  </div>
+  <p class="brief-read"><b>Cuánto leer:</b> 30 segundos → bloque 1. 10 minutos → pasos S1–S4. Hacer los ejercicios → empieza en el bloque 2. Cualquier término raro está en el <a href="#glosario">glosario</a>.</p>
+</section>
+
+<!-- ===== 1 · QUÉ TE LLEVAS ===== -->
+<section id="resultados">
+  <h2><span class="n">1</span>Qué te llevas</h2>
+  <p class="h2sub">Tres ideas que sobreviven a la calculadora — y los números que hay detrás.</p>
+  <div class="grid-3">
+    <div class="fact">
+      <div class="big">1 <small>idea</small></div>
+      <h3>El compilador es una spec que puedes ejecutar</h3>
+      <p>Blood rechaza con reglas con nombre (<code>old_syntax</code>, <code>missing_struct_field</code>, <code>moved_read_param</code>). Aprendes la regla por el mensaje, no adivinando — y el nombre sobrevive entre versiones.</p>
+    </div>
+    <div class="fact">
+      <div class="big">2 <small>ideas</small></div>
+      <h3>Los valores copian, las vistas prestan, los efectos se declaran</h3>
+      <p><code>Calc</code> es un valor que copia; <code>str</code> es una vista prestada sin anotaciones de vida; <code>needs</code> lista lo que toca una función. La firma responde quién muta y quién toca el mundo.</p>
+    </div>
+    <div class="fact">
+      <div class="big">3 <small>ideas</small></div>
+      <h3>Estado puro, cáscara tonta</h3>
+      <p>La aritmética vive en <code>calc.blood</code> sin efectos; la ventana solo traduce entrada a mensajes y pinta. Los tests corren headless en milisegundos y el toolkit de UI se podría cambiar sin tocar las matemáticas.</p>
+    </div>
+  </div>
+  <div class="grid-3" style="margin-top:14px">
+    <div class="fact"><div class="big">24 <small>tests</small></div><h3>16 de aritmética · 8 de interfaz</h3><p>Corren sin terminal: <code>blood test</code> es el bucle interno.</p></div>
+    <div class="fact"><div class="big">10<sup>6</sup> <small>escala</small></div><h3>Enteros fijos</h3><p>Sin coma flotante en el estado: <code>0.1 + 0.2</code> no puede derivar a <code>0.30000000000000004</code>.</p></div>
+    <div class="fact"><div class="big">0 <small>deps nativas</small></div><h3>Blood puro + su stdlib</h3><p><code>pkg/tui</code> no trae C propio; la app no enlaza nada extra.</p></div>
+  </div>
+</section>
+
+<!-- ===== 2 · ANTES ===== -->
+<section id="antes">
+  <h2><span class="n">2</span>Antes de la sesión</h2>
+  <p class="h2sub">Montaje en cinco minutos; si el entorno falla, sigues el taller igual.</p>
+  <pre style="margin-bottom:14px"># 1. toolchain (Linux x86-64/arm64, macOS; necesita Clang 16+)
+curl -fsSLO https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh
+sh install.sh
+export PATH="$HOME/.blood/bin:$PATH"
+blood toolchain install 0.0.22
+blood toolchain default 0.0.22
+blood --version          # espera 0.0.22
+
+# 2. proyecto
+git clone https://github.com/jlmarting/calculator-blood.git
+cd calculator-blood
+blood pkg lock           # descarga los paquetes .Blood
+blood test               # espera: 24 passed</pre>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Min</th><th>Bloque</th><th>Qué pasa</th></tr></thead>
+      <tbody>
+        <tr><td class="num">0–5</td><td>Montaje</td><td>Instalar toolchain 0.0.22, clonar, <code>blood test</code> en verde (24/24)</td></tr>
+        <tr><td class="num">5–15</td><td>S1–S2</td><td>Manifiesto y pin de toolchain; valores, defaults, <code>Copy</code>, <code>Option</code></td></tr>
+        <tr class="hl"><td class="num">15–27</td><td>S3</td><td>Mutación en el punto de llamada, movimientos, <code>moved_read_param</code> — ejercicio E2</td></tr>
+        <tr><td class="num">27–38</td><td>S4</td><td>Números fijos, vistas sin vidas, el out-param <code>Bytes</code> — ejercicio E3</td></tr>
+        <tr><td class="num">38–48</td><td>S5</td><td>Tests como definiciones, UI headless con <code>TestApp</code></td></tr>
+        <tr class="hl"><td class="num">48–60</td><td>S6–S7</td><td>Mensajes y <code>draw</code>, el destello al pulsar; efectos en las firmas</td></tr>
+        <tr><td class="num">60–70</td><td>Ejecutar</td><td>Lanzar la calculadora, ejercicio E4, leer un diagnóstico en el compilador (E5)</td></tr>
+        <tr><td class="num">70–75</td><td>Checkpoint</td><td>Las cuatro preguntas del final</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="map-note" style="margin-top:10px"><b>Ruta de recorte</b> si vas justo: sáltate el detalle de S7 y el ejercicio E5; quédate con S3, S4 y la demo en vivo. Si vas sobrado: abre <code>calc.blood</code> y añade la regla que falta — repetir <span class="kbd">=</span> dos veces — con dos tests.</p>
+  <p class="ctx" style="margin-top:8px"><b>Plan B</b> si falla la instalación: hazlo en pareja o sigue los fragmentos de código — cada ejercicio trae su salida esperada y su comando de rescate. Windows es experimental en Blood; usa Linux o macOS para este taller.</p>
+</section>
+
+<!-- ===== PASOS ===== -->
+<section id="pasos">
+  <h2><span class="n">3</span>Los siete pasos</h2>
+  <p class="h2sub">Una diferencia por paso: lo que escribirías en C#, lo que compila en Blood y por qué importa.</p>
+</section>
+
+<section id="paso1" class="step">
+  <h2><span class="n">S1</span> Un proyecto es un manifiesto y una versión de compilador</h2>
+  <p class="h2sub">Sin solución, sin rangos de NuGet, sin grafo de dependencias ambiental.</p>
+  <div class="cols">
+    <div class="lang cs"><span class="tag">Reflejo C#</span><pre>&lt;Project Sdk="Microsoft.NET.Sdk"&gt;
+  &lt;PropertyGroup&gt;
+    &lt;OutputType&gt;Exe&lt;/OutputType&gt;
+  &lt;/PropertyGroup&gt;
+  &lt;ItemGroup&gt;
+    &lt;PackageReference Include="Spectre.Console"
+                      Version="0.49.1"/&gt;
+  &lt;/ItemGroup&gt;
+&lt;/Project&gt;
+
+# dotnet new console &amp;&amp; dotnet add package Spectre.Console</pre></div>
+    <div class="lang bl"><span class="tag">Blood — package.blood</span><pre>Package {
+    name: "calculator"
+    version: "0.1.0"
+    entry: "calculator.main"
+    ffi: Ffi {}
+    deps: [
+        Dep { name: "tui", source: .Blood,
+              caps: [.Env], allow_ffi: true }
+    ]
+    grants: [
+        Grant { via: ["tui", "terminal"],
+                caps: [.Env], allow_ffi: true }
+    ]
+}
+
+# blood new calculator &amp;&amp; cd calculator
+# blood pkg add tui   -&gt; imprime Dep/Grant; no escribe
+# blood pkg lock      -&gt; baja .Blood a tu versión</pre></div>
+  </div>
+  <p class="why"><b>Por qué.</b> <code>package.blood</code> son datos escritos en Blood y leídos por el compilador: una sola fuente de verdad. Los paquetes marcados <code>.Blood</code> se descargan a la versión de la toolchain que ejecutas, así que subir el compilador sube a la vez los paquetes del lenguaje — <code>package.lock</code> fija exactamente lo que llegó. Y <code>pkg add</code> es una negociación: imprime las líneas exactas <code>Dep</code>/<code>Grant</code> (capacidades, <code>allow_ffi</code>, callbacks) y se niega a escribir hasta que tu manifiesto coincide. Una dependencia no recibe acceso ambiental a la máquina: le concedes lo que necesita.</p>
+  <div class="buys">
+    <div><h4>Desarrollador</h4><p>El build es reproducible por construcción: mismo manifiesto, mismo lock, mismo compilador. Ninguna dependencia transitiva cuela acceso al sistema de ficheros en tu build.</p></div>
+    <div><h4>Agente</h4><p><code>pkg add</code> imprime la edición exacta que hay que aplicar y el manifiesto es comprobable por máquina. No hay un bucle difuso de «resolver versiones».</p></div>
+  </div>
+  <p class="fric"><span class="b low">Fricción · baja</span> La forma es familiar. Lo que pide una segunda mirada son los <code>grants</code>: lee lo que imprime <code>pkg add</code> y pégalo, o <code>pkg lock</code> no te dejará pasar.</p>
+</section>
+
+<section id="paso2" class="step">
+  <h2><span class="n">S2</span> Valores, defaults y <code>Option</code></h2>
+  <p class="h2sub">Todo el estado de la calculadora es un valor de 7 campos.</p>
+  <div class="cols">
+    <div class="lang cs"><span class="tag">Reflejo C#</span><pre>record struct Calc
+{
+    public long Acc = 0;
+    public Op? Pending = null;
+    public bool Error = false;
+}
+var c = new Calc();
+int? maybe = null;
+var x = c with { Acc = 5 };</pre></div>
+    <div class="lang bl"><span class="tag">Blood — calc.blood</span><pre>@derive(Copy)
+pub struct Calc {
+    acc: i64 = 0,
+    mantissa: i64 = 0,
+    decimals: u8 = 0,
+    pointed: bool = false,
+    typing: bool = false,
+    pending: Option&lt;Op&gt; = .None,
+    error: bool = false,
+}
+pub fn Calc.new() -&gt; Calc { Calc {} }
+
+// los locales son mutables tal cual; no hay `let mut`
+let c = Calc.new()
+press_digit(mut c, 7)</pre></div>
+  </div>
+  <p class="why"><b>Por qué.</b> Tres cosas que C# da implícitas, Blood las exige explícitas. (1) <b>Defaults:</b> un literal vacío <code>Calc {}</code> compila solo si <i>todos</i> los campos llevan <code>= valor</code>; si falta uno sale <code>missing_struct_field</code> — el compilador nunca rellena campos por su cuenta. (2) <b>Copy:</b> <code>@derive(Copy)</code> hace que el struct sea un valor que copia libremente; no hay división clase/referencia que razonar, y los tests pueden inspeccionar un estado intermedio gratis (<code>blood lint</code> avisa <code>unmarked_copy</code> si lo olvidas en un struct de escalares). (3) <b>Nulo:</b> <code>Op?</code> se convierte en <code>Option&lt;Op&gt;</code> con <code>.Some(v)</code>/<code>.None</code>; se hace <code>match</code> y <code>??</code> da un valor por defecto. No hay nulo que desreferenciar.</p>
+  <div class="buys">
+    <div><h4>Desarrollador</h4><p>Sin alias ocultos: pasar <code>Calc</code> no puede mutar la copia del llamador. Sin sorpresas de nulo: los dos estados están en el tipo. Y que los locales sean mutables por defecto quita una palabra sin quitar una comprobación — <code>mut</code> pasa a significar <i>ceder para mutar</i> (paso S3).</p></div>
+    <div><h4>Agente</h4><p>«Escribe <code>Calc {}</code>» y «añade un campo» tienen respuesta determinista al estilo Blood: el compilador nombra el default que falta en vez de inventar semántica de inicialización a cero.</p></div>
+  </div>
+  <p class="fric"><span class="b mid">Fricción · media</span> Escribir <code>let mut x = …</code> falla con <code>old_syntax: 'let mut' was removed; write 'let' instead (locals are mutable until borrowed)</code>. Olvidar el default de un campo falla con <code>missing_struct_field: acc</code>.</p>
+</section>
+
+<section id="paso3" class="step">
+  <h2><span class="n">S3</span> La mutación se ve en el punto de llamada</h2>
+  <p class="h2sub">No hay <code>this</code>; el llamador dice quién tiene permiso para cambiar.</p>
+  <div class="cols">
+    <div class="lang cs"><span class="tag">Reflejo C#</span><pre>public void PressDigit(int d)
+{
+    Mantissa = Mantissa * 10 + d;
+    Typing = true;
+}
+c.PressDigit(2);
+c.PressOp(Op.Add);</pre></div>
+    <div class="lang bl"><span class="tag">Blood — calc.blood</span><pre>pub fn press_digit(mut c: Calc, d: u8) { ... }
+
+pub fn press_op(mut c: Calc, move op: Op) {
+    if c.typing { ... }
+    if !c.error { c.pending = .Some(op) }
+}
+
+// llamador:
+press_digit(mut c, 2)
+press_op(mut c, .Add)</pre></div>
+  </div>
+  <p class="why"><b>Por qué.</b> Todo parámetro es un préstamo de lectura salvo que escribas <code>mut</code> o <code>move</code>, y el <b>llamador</b> repite el <code>mut</code>: leer una línea dice qué valor cambia. Guardar un parámetro en un campo es un movimiento, así que la firma tiene que decir <code>move op: Op</code>; sin ello el compilador se niega con <code>moved_read_param: cannot move out of read parameter 'op'</code> e incluso imprime el arreglo. Los valores <code>Copy</code> (como <code>Op</code>) podrían clonarse, pero <code>move</code> deja la intención legible.</p>
+  <div class="buys">
+    <div><h4>Desarrollador</h4><p>Los bugs de alias pasan a errores de compilación en vez de depuración a medianoche. El ownership se comprueba sin anotaciones de vida, así que las firmas siguen cortas mientras «quién posee este búfer» sigue teniendo respuesta local.</p></div>
+    <div><h4>Agente</h4><p>Una firma es un contrato legible por un agente: <code>(mut c: Calc, move op: Op)</code> dice exactamente qué se muta y qué se toma. El diagnóstico de una llamada mal escrita señala el arreglo en el propio mensaje.</p></div>
+  </div>
+  <p class="fric"><span class="b mid">Fricción · media</span> Espera añadir <code>mut</code> en cada llamada y ver <code>moved_read_param</code> la primera vez que un parámetro acaba en un campo. Visto una vez, es un arreglo de una palabra — y el ejercicio E2 te hace provocarlo a propósito.</p>
+</section>
+
+<section id="paso4" class="step">
+  <h2><span class="n">S4</span> Números exactos y textos que no mienten</h2>
+  <p class="h2sub">El contrato visible de una calculadora es una cadena; formatear con coma flotante es la herramienta equivocada.</p>
+  <div class="cols">
+    <div class="lang cs"><span class="tag">Reflejo C#</span><pre>double d = 1.0 / 3.0;
+Console.WriteLine(d);            // 0.333333333333333
+Console.WriteLine(7.0);          // 7
+var sb = new StringBuilder();
+sb.Append("3.75");
+return sb.ToString();            // devuelve un string nuevo</pre></div>
+    <div class="lang bl"><span class="tag">Blood — salida exacta</span><pre>let d: f64 = 1.0 / 3.0
+"${d}"        // "0.3333333333333333"  (17 dígitos)
+"${7.0}"      // "7.0"                (siempre un decimal)
+
+// La elección: enteros fijos
+const SCALE: i64 = 1_000_000
+// 1.5 -&gt; 1_500_000, 3.75 -&gt; 3_750_000, 0.0025 -&gt; 2_500
+// el display recorta ceros de cola: "7", "3.75", "0.0025"
+
+// Una vista no puede sobrevivir a su búfer:
+// el llamador es dueño del búfer
+pub fn line(c: Calc, mut out: std.bytes.Bytes) {
+    out.clear()
+    ...
+    format_scaled(c.acc, mut out)
+}
+// uso: line(c, mut state.line)</pre></div>
+  </div>
+  <p class="why"><b>Por qué.</b> La interpolación <code>${expr}</code> es cómoda para depurar pero imprime <code>7.0</code> y diecisiete dígitos para <code>1/3</code> — no hay un <code>ToString("G")</code> consciente de cultura al que acudir. Guardar el estado como enteros fijos (<code>i64</code> escalado por 10<sup>6</sup>) da aritmética exacta y un formateador propio, que es justo lo que comparan los tests: <code>"3.75"</code>, nunca <code>"3.7500000000000004"</code>. Y <code>str</code> en Blood es una <i>vista prestada</i> sin parámetros de vida: devolver un trozo de un <code>Bytes</code> local lo dejaría colgando, así que el búfer es del llamador y la función escribe en él — un <b>out-param</b>. Esa única regla sustituye a <code>StringBuilder</code>, <code>string</code> y el coste mental de los lifetimes.</p>
+  <div class="buys">
+    <div><h4>Desarrollador</h4><p>Salida determinista en cualquier plataforma y locale; el formateador es código que puedes probar. La regla del out-param cabe en una frase («una vista nunca sobrevive a su dueño») en vez de una gramática de lifetimes.</p></div>
+    <div><h4>Agente</h4><p>Las aserciones exactas de cadena hacen los tests inequívocos — sin tolerancias ni banderas de cultura. Y una función que escribe en un búfer del llamador no tiene política de asignación que adivinar.</p></div>
+  </div>
+  <p class="fric"><span class="b high">Fricción · alta</span> La idea «no puedo devolver un trozo de un valor local» es el mayor salto mental desde C#. El rodeo es mecánico cuando lo ves: pasa el búfer. Ver el diagrama C abajo.</p>
+</section>
+
+<section id="paso5" class="step">
+  <h2><span class="n">S5</span> Los tests son definiciones en el mismo namespace</h2>
+  <p class="h2sub">Sin clase de tests, sin proyecto aparte, sin arnés de UI: el nombre del test es una definición.</p>
+  <div class="cols">
+    <div class="lang cs"><span class="tag">Reflejo C#</span><pre>public class CalcTests
+{
+    [Fact]
+    public void Add()
+    {
+        var c = new Calc();
+        c.PressDigit(2);
+        c.PressOp(Op.Add);
+        c.PressDigit(3);
+        c.PressEquals();
+        Assert.Equal("5", c.Display);
+    }
+}</pre></div>
+    <div class="lang bl"><span class="tag">Blood — calc_tests.blood</span><pre>test "add" {
+    let c = Calc.new()
+    press_digit(mut c, 2)
+    press_op(mut c, .Add)
+    press_digit(mut c, 3)
+    press_equals(mut c)
+    expect(c, "5")        // compara la cadena visible
+}
+
+// blood test -k "add"   -&gt; un solo test
+// blood test            -&gt; 24 passed
+
+// el frame es texto, sin terminal:
+let app = tui.TestApp.new&lt;Msg&gt;(80, 24)
+let _ = app.draw { mut v =&gt; draw(s, mut v, 0) }
+assert app.contains("AC")</pre></div>
+  </div>
+  <p class="why"><b>Por qué.</b> Los bloques <code>test "…"</code> viven en un <code>calc_tests.blood</code> hermano y pertenecen al mismo namespace del paquete, así que un test corre como cualquier otra definición — y su <b>nombre es también una definición</b>. Llama a un test <code>"backspace"</code> junto a <code>fn backspace</code> y sale <code>duplicate_definition</code>; por eso la suite real dice <code>"backspace removes a digit"</code>. Para la UI, <code>tui.TestApp</code> pinta todo el frame en memoria y permite afirmar sobre su texto; los tests de teclado llaman directamente a <code>on_key</code> porque las teclas no son widgets con foco.</p>
+  <div class="buys">
+    <div><h4>Desarrollador</h4><p>El bucle interno es <code>blood test -k "add"</code> — sin build de solución, sin host de tests, sin contenedor de DI. La lógica de UI se prueba sin terminal, así que «¿existe el teclado numérico?» es una aserción.</p></div>
+    <div><h4>Agente</h4><p>Los tests son baratos de generar y de relanzar en selectivo; el mensaje de fallo incluye la línea y las cadenas comparadas. Un agente puede demostrar un cambio de comportamiento antes de tocar la ventana.</p></div>
+  </div>
+  <p class="fric"><span class="b low">Fricción · baja</span> La única sorpresa es la colisión: un test es una definición. Prefiere nombres descriptivos (<code>keyboard backspace</code>).</p>
+</section>
+
+<section id="paso6" class="step">
+  <h2><span class="n">S6</span> La UI es una función del estado</h2>
+  <p class="h2sub">Ratón y teclado producen el mismo mensaje; un único <code>apply</code> muta; <code>draw</code> pinta.</p>
+  <div class="cols">
+    <div class="lang cs"><span class="tag">Reflejo C#</span><pre>btn7.Click += (s, e) =&gt; {
+    display.Text = ...;
+};
+btnPlus.Click += (s, e) =&gt; { ... };
+// lógica y widgets comparten un objeto;
+// probar implica un hilo de UI.</pre></div>
+    <div class="lang bl"><span class="tag">Blood — main.blood</span><pre>@derive(Copy, Eq)
+pub enum Msg { Digit(u8), Point, Op(Op), Eq, Clear, ... }
+
+priv fn apply(mut s: State, move msg: Msg,
+              now_ns: i64) -&gt; tui.Action {
+    s.flash_key = msg_key(msg)        // enciende la tecla
+    s.flash_until = now_ns + FLASH_NS
+    match move msg {                  // un solo punto de mutación
+        .Digit(d) =&gt; press_digit(mut s.calc, d)
+        ...
+    }
+    refresh(mut s)
+    .Redraw
+}
+
+// ratón y teclado convergen en el mismo Msg:
+v.on_click(move msg)
+if tui.matches_chord(tui.chord('7', 0), ev) {
+    return .Some(Msg.Digit(7))
+}</pre></div>
+  </div>
+  <figure class="diagram">
+    <svg xmlns="http://www.w3.org/2000/svg" class="pele pele-flowchart" viewBox="0 0 1179 76" width="1179" height="76" style="max-width:100%;height:auto;--_bg:var(--pele-bg,#fff);--_fg:var(--pele-fg,#1f1f1f);--_m:var(--pele-muted,#6e6e6e);--_l:var(--pele-line,#1f1f1f);--_s:var(--pele-surface,#f3f3f3);--_a:var(--pele-surface-alt,#e6e6e6);--_b:var(--pele-border,#8a8a8a);--_c:var(--pele-accent,#5b7bd5);color:var(--_fg);--_r:var(--pele-radius,4px);--_fm:var(--pele-font-mono,monospace);font:14px sans-serif;letter-spacing:normal;word-spacing:normal;text-transform:none;direction:ltr;font-family:var(--pele-font,sans-serif)" fill="var(--_fg)" role="graphics-document document" aria-roledescription="flowchart"><g class="pele-edges" fill="none" stroke="var(--_l)" stroke-linecap="round"><g class="pele-edge" data-id="L_I_M_0"><path d="M137.28,38L178.28,38"/><path class="pele-marker" d="M185.28,38L177.28,41.36L177.28,34.64Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_M_A_0"><path d="M305.32,38L346.32,38"/><path class="pele-marker" d="M353.32,38L345.32,41.36L345.32,34.64Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_A_S_0"><path d="M524.3,38L565.3,38"/><path class="pele-marker" d="M572.3,38L564.3,41.36L564.3,34.64Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_S_D_0"><path d="M768.21,38L809.21,38"/><path class="pele-marker" d="M816.21,38L808.21,41.36L808.21,34.64Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_D_F_0"><path d="M977.48,38L1018.48,38"/><path class="pele-marker" d="M1025.48,38L1017.48,41.36L1017.48,34.64Z" fill="var(--_l)" stroke="none"/></g></g><g class="pele-nodes"><g class="pele-node pele-shape-rect" data-id="I" transform="translate(72.64,38)"><rect x="-64.64" y="-22.5" width="129.28" height="45" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r)"/><text class="pele-label" x="0" y="4.9" text-anchor="middle">teclado · ratón</text></g><g class="pele-node pele-shape-rect core" data-id="M" transform="translate(245.3,38)"><rect x="-60.02" y="-30" width="120.04" height="60" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r);fill:#e6f2f0;stroke:#0f766e;"/><text class="pele-label" style="fill:#1f2933;" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-4.1">Msg</tspan><tspan x="0" y="13.9">un solo enum</tspan></text></g><g class="pele-node pele-shape-rect core" data-id="A" transform="translate(438.81,38)"><rect x="-85.49" y="-30" width="170.97" height="60" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r);fill:#e6f2f0;stroke:#0f766e;"/><text class="pele-label" style="fill:#1f2933;" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-4.1">apply(estado, msg)</tspan><tspan x="0" y="13.9">único punto que muta</tspan></text></g><g class="pele-node pele-shape-rect core" data-id="S" transform="translate(670.25,38)"><rect x="-97.95" y="-30" width="195.91" height="60" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r);fill:#e6f2f0;stroke:#0f766e;"/><text class="pele-label" style="fill:#1f2933;" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-4.1">Estado</tspan><tspan x="0" y="13.9">calc + textos formateados</tspan></text></g><g class="pele-node pele-shape-rect" data-id="D" transform="translate(896.84,38)"><rect x="-80.64" y="-22.5" width="161.27" height="45" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r)"/><text class="pele-label" x="0" y="4.9" text-anchor="middle">draw(estado, ahora)</text></g><g class="pele-node pele-shape-rect" data-id="F" transform="translate(1097.94,38)"><rect x="-72.46" y="-22.5" width="144.92" height="45" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r)"/><text class="pele-label" x="0" y="4.9" text-anchor="middle">frame de terminal</text></g></g></svg>
+    <figcaption><b>El bucle.</b> La entrada nunca llama a la calculadora directamente: produce un <code>Msg</code>, <code>apply</code> es la única función que muta <code>State</code> y <code>draw</code> reconstruye el frame desde el estado (y <code>now_ns</code> para el destello al pulsar).</figcaption>
+  </figure>
+  <p class="why"><b>Por qué.</b> Es model–view–update (el patrón detrás de Elm, Redux y el modelo de estado de SwiftUI), no manejadores de eventos con widgets como almacén. Dos consecuencias en el código real: <code>v.button</code> entra en el recorrido de foco y <code>Enter</code> activa el botón con foco (el primero es AC), así que el teclado numérico usa <code>box_keyed</code> + <code>on_click</code> y deja <code>Enter</code> libre para <code>=</code>. Y el toolkit solo realiza hover, no «pulsado»: el destello guarda <code>flash_key</code> y una fecha límite en el estado, <code>draw</code> compara con <code>now_ns</code>, y <code>RunConfig { tick_ms: 40 }</code> despierta el bucle para que la luz se apague sola.</p>
+  <div class="buys">
+    <div><h4>Desarrollador</h4><p>Vista y lógica cambian por separado: la aritmética nunca importó un tipo de UI, así que cambiar <code>pkg/ui</code> por <code>pkg/tui</code> (nota de S7) solo tocó <code>main.blood</code>. Un frame es texto sobre el que se afirma.</p></div>
+    <div><h4>Agente</h4><p>Un enum, un punto de mutación, un <code>draw</code> puro: un agente añade una tecla añadiendo una variante y su manejador en vez de adivinar qué widget guarda el estado. Los tests detectan regresiones sin lanzar ventana.</p></div>
+  </div>
+  <p class="fric"><span class="b mid">Fricción · media</span> Arquitectura distinta, no sintaxis distinta. También espera pasar <code>now_ns</code> de un lado a otro: el tiempo es una dependencia, no una llamada ambiental.</p>
+</section>
+
+<section id="paso7" class="step">
+  <h2><span class="n">S7</span> Los efectos están en la firma</h2>
+  <p class="h2sub"><code>needs</code> lista lo que toca una función; <code>provide</code> lo suministra en el borde.</p>
+  <div class="cols">
+    <div class="lang cs"><span class="tag">Reflejo C#</span><pre>Console.WriteLine("hi");     // consola ambiental
+var now = DateTime.Now;       // reloj ambiental
+// o interfaces inyectadas por constructor;
+// los tests cambian con mocks + contenedor DI</pre></div>
+    <div class="lang bl"><span class="tag">Blood — efectos</span><pre>// calc.blood: SIN needs — lógica pura
+pub fn press_digit(mut c: Calc, d: u8) { ... }
+
+// lo que toca el mundo lo dice:
+fn write(s: str) -&gt; () needs { std.sys.Stdio } { ... }
+
+// main suministra el mundo; los callbacks no admiten
+// `needs`, pero una closure inline dentro de main sí
+// puede llamar a una función con needs:
+provide { std.sys.Host, std.os.Libc, std.os.ExitCleanup,
+          terminal.HostSys, terminal.TermWakeCtlSys } {
+    let status = tui.run(mut rt, mut state, config,
+        wake, inbox,
+        { mut s, mut v =&gt;
+            draw(s, mut v, std.time.wall_ns()) },
+        { mut s, move msg =&gt;
+            apply(mut s, msg, std.time.wall_ns()) },
+        { mut s, ev, bytes =&gt;
+            on_key(mut s, ev, bytes,
+                   std.time.wall_ns()) })
+}</pre></div>
+  </div>
+  <figure class="diagram">
+    <svg xmlns="http://www.w3.org/2000/svg" class="pele pele-flowchart" viewBox="0 0 305 416" width="305" height="416" style="max-width:100%;height:auto;--_bg:var(--pele-bg,#fff);--_fg:var(--pele-fg,#1f1f1f);--_m:var(--pele-muted,#6e6e6e);--_l:var(--pele-line,#1f1f1f);--_s:var(--pele-surface,#f3f3f3);--_a:var(--pele-surface-alt,#e6e6e6);--_b:var(--pele-border,#8a8a8a);--_c:var(--pele-accent,#5b7bd5);color:var(--_fg);--_r:var(--pele-radius,4px);--_fm:var(--pele-font-mono,monospace);font:14px sans-serif;letter-spacing:normal;word-spacing:normal;text-transform:none;direction:ltr;font-family:var(--pele-font,sans-serif)" fill="var(--_fg)" role="graphics-document document" aria-roledescription="flowchart"><g class="pele-clusters"><g class="pele-cluster" data-id="pure"><rect x="23.68" y="271" width="273.09" height="137" fill="var(--_a)" fill-opacity="0.5" stroke="var(--_b)" style="rx:var(--_r)"/></g><g class="pele-cluster" data-id="shell"><rect x="8" y="8" width="275.42" height="215" fill="var(--_a)" fill-opacity="0.5" stroke="var(--_b)" style="rx:var(--_r)"/><text class="pele-cluster-label" fill="var(--_m)" x="145.71" y="31.4" text-anchor="middle">main.blood: needs Host, Clock, terminal</text></g></g><g class="pele-edges" fill="none" stroke="var(--_l)" stroke-linecap="round"><g class="pele-edge" data-id="L_A_D_0"><path d="M152.22,90C152.22,107.5 129.64,107.5 129.64,125L129.64,131"/><path class="pele-marker" d="M129.64,138L126.28,130L133,130Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_A_C_0"><path d="M168.22,90C168.22,114 190.81,114 190.81,138L190.81,223C190.81,247 168.22,247 168.22,271L168.22,321"/><path class="pele-marker" d="M168.22,328L164.86,320L171.58,320Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_D_C_0"><path d="M129.64,183L129.64,223C129.64,247 152.22,247 152.22,271L152.22,321"/><path class="pele-marker" d="M152.22,328L148.86,320L155.58,320Z" fill="var(--_l)" stroke="none"/></g></g><g class="pele-cluster-titles"><g class="pele-cluster-title" data-id="pure"><text fill="none" stroke="color-mix(in srgb,var(--_a) 50%,var(--_bg))" stroke-width="5" stroke-linejoin="round" x="123.66" y="294.4" text-anchor="middle">calc.blood: sin needs (puro)</text><text class="pele-cluster-label" fill="var(--_m)" x="123.66" y="294.4" text-anchor="middle">calc.blood: sin needs (puro)</text></g></g><g class="pele-nodes"><g class="pele-node pele-shape-rect" data-id="A" transform="translate(160.22,67.5)"><rect x="-34.73" y="-22.5" width="69.46" height="45" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r)"/><text class="pele-label" x="0" y="4.9" text-anchor="middle">apply</text></g><g class="pele-node pele-shape-rect" data-id="D" transform="translate(129.64,160.5)"><rect x="-33.17" y="-22.5" width="66.34" height="45" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r)"/><text class="pele-label" x="0" y="4.9" text-anchor="middle">draw</text></g><g class="pele-node pele-shape-rect pure" data-id="C" transform="translate(160.22,358)"><rect x="-116.55" y="-30" width="233.09" height="60" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r);fill:#e6f2f0;stroke:#0f766e;"/><text class="pele-label" style="fill:#1f2933;" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-4.1">Calc · press_digit · press_op ·</tspan><tspan x="0" y="13.9">line</tspan></text></g></g></svg>
+    <figcaption><b>Dos regímenes.</b> <code>calc.blood</code> no declara capacidades y se prueba en cualquier sitio. Solo <code>main.blood</code> tiene el host, el reloj y el terminal; pasa la hora al núcleo en vez de dejar que la lea.</figcaption>
+  </figure>
+  <p class="why"><b>Por qué.</b> Llamar a <code>std.time.wall_ns()</code> requiere <code>Clock</code>; llamar a <code>std.sys.Stdio.write_out</code> requiere <code>needs { std.sys.Stdio }</code>. El compilador rechaza una función que usa un servicio que no declaró (<code>service_wiring</code>) e imprime el <code>needs</code> exacto que falta. Por eso la máquina de estados es pura por construcción: nunca pidió reloj ni terminal. Los tests sustituyen servicios con <code>provide</code> (un sistema de ficheros en memoria, un reloj fijo) sin framework de mocks.</p>
+  <div class="buys">
+    <div><h4>Desarrollador</h4><p>I/O y tiempo se vuelven visibles en el tipo: revisar una función es leer su <code>needs</code>. Los tests de código puro no necesitan nada; los de efectos tienen dobles deterministas.</p></div>
+    <div><h4>Agente</h4><p>La superficie de permisos de cualquier función está en su firma. Un agente distingue un cambio puro de uno que lee el reloj o la red sin rastrear el grafo de llamadas, y el compilador rechaza un efecto no declarado en vez de dejarlo colarse en un test.</p></div>
+  </div>
+  <p class="fric"><span class="b mid">Fricción · media</span> Viniendo de C#, <code>Console.WriteLine</code> funciona sin más; aquí cada efecto es una capacidad que llevas desde <code>main</code>. En compensación, el compilador te dice cuál falta. (Nota de UI nativa: hoy <code>pkg/ui</code> no se puede enlazar como dependencia externa en Linux porque el C de paquetes externos se compila sin asm GNU; el toolkit TUI <code>pkg/tui</code> sí funciona y es el que usa este proyecto. Seguimiento upstream en el issue 229 del repo del compilador.)</p>
+</section>
+
+<!-- ===== DIAGRAMAS ===== -->
+<section id="diagramas">
+  <h2><span class="n">4</span>Los dos diagramas que merece la pena guardar</h2>
+  <p class="h2sub">Cómo una pulsación se vuelve aritmética, y qué prueba cada paso de build.</p>
+  <figure class="diagram">
+    <svg xmlns="http://www.w3.org/2000/svg" class="pele pele-flowchart" viewBox="0 0 1134 76" width="1134" height="76" style="max-width:100%;height:auto;--_bg:var(--pele-bg,#fff);--_fg:var(--pele-fg,#1f1f1f);--_m:var(--pele-muted,#6e6e6e);--_l:var(--pele-line,#1f1f1f);--_s:var(--pele-surface,#f3f3f3);--_a:var(--pele-surface-alt,#e6e6e6);--_b:var(--pele-border,#8a8a8a);--_c:var(--pele-accent,#5b7bd5);color:var(--_fg);--_r:var(--pele-radius,4px);--_fm:var(--pele-font-mono,monospace);font:14px sans-serif;letter-spacing:normal;word-spacing:normal;text-transform:none;direction:ltr;font-family:var(--pele-font,sans-serif)" fill="var(--_fg)" role="graphics-document document" aria-roledescription="flowchart"><g class="pele-edges" fill="none" stroke="var(--_l)" stroke-linecap="round"><g class="pele-edge" data-id="L_K_E_0"><path d="M123.38,38L164.38,38"/><path class="pele-marker" d="M171.38,38L163.38,41.36L163.38,34.64Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_E_V_0"><path d="M283.64,38L324.64,38"/><path class="pele-marker" d="M331.64,38L323.64,41.36L323.64,34.64Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_V_O_0"><path d="M449.33,38L490.33,38"/><path class="pele-marker" d="M497.33,38L489.33,41.36L489.33,34.64Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_O_F_0"><path d="M595.56,38L636.56,38"/><path class="pele-marker" d="M643.56,38L635.56,41.36L635.56,34.64Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_F_B_0"><path d="M810.28,38L851.28,38"/><path class="pele-marker" d="M858.28,38L850.28,41.36L850.28,34.64Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_B_D_0"><path d="M998.13,38L1039.13,38"/><path class="pele-marker" d="M1046.13,38L1038.13,41.36L1038.13,34.64Z" fill="var(--_l)" stroke="none"/></g></g><g class="pele-nodes"><g class="pele-node pele-shape-rect" data-id="K" transform="translate(65.69,38)"><rect x="-57.69" y="-22.5" width="115.38" height="45" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r)"/><text class="pele-label" x="0" y="4.9" text-anchor="middle">teclas 1 2 . 5</text></g><g class="pele-node pele-shape-rect core" data-id="E" transform="translate(227.51,38)"><rect x="-56.13" y="-30" width="112.26" height="60" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r);fill:#e6f2f0;stroke:#0f766e;"/><text class="pele-label" style="fill:#1f2933;" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-4.1">mantisa 125</tspan><tspan x="0" y="13.9">decimales 1</tspan></text></g><g class="pele-node pele-shape-rect core" data-id="V" transform="translate(390.48,38)"><rect x="-58.84" y="-30" width="117.69" height="60" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r);fill:#e6f2f0;stroke:#0f766e;"/><text class="pele-label" style="fill:#1f2933;" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-4.1">entry_value()</tspan><tspan x="0" y="13.9">i64 x10^6</tspan></text></g><g class="pele-node pele-shape-rect core" data-id="O" transform="translate(546.44,38)"><rect x="-49.11" y="-30" width="98.23" height="60" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r);fill:#e6f2f0;stroke:#0f766e;"/><text class="pele-label" style="fill:#1f2933;" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-4.1">combine()</tspan><tspan x="0" y="13.9">+ - * /</tspan></text></g><g class="pele-node pele-shape-rect core" data-id="F" transform="translate(726.92,38)"><rect x="-83.36" y="-30" width="166.72" height="60" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r);fill:#e6f2f0;stroke:#0f766e;"/><text class="pele-label" style="fill:#1f2933;" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-4.1">format_scaled()</tspan><tspan x="0" y="13.9">recorta ceros de cola</tspan></text></g><g class="pele-node pele-shape-rect core" data-id="B" transform="translate(928.2,38)"><rect x="-69.93" y="-30" width="139.85" height="60" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r);fill:#e6f2f0;stroke:#0f766e;"/><text class="pele-label" style="fill:#1f2933;" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-4.1">búfer Bytes</tspan><tspan x="0" y="13.9">dueño: el estado</tspan></text></g><g class="pele-node pele-shape-rect" data-id="D" transform="translate(1085.91,38)"><rect x="-39.78" y="-22.5" width="79.57" height="45" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r)"/><text class="pele-label" x="0" y="4.9" text-anchor="middle">display</text></g></g></svg>
+    <figcaption><b>C · Números exactos.</b> Los dígitos tecleados quedan como una mantisa entera más un contador de decimales; el valor se pasa a entero fijo <code>i64</code> (×10<sup>6</sup>) solo cuando una operación lo necesita; el formateador recorta ceros de cola y escribe en un <code>Bytes</code> propiedad del llamador.</figcaption>
+  </figure>
+  <figure class="diagram">
+    <svg xmlns="http://www.w3.org/2000/svg" class="pele pele-flowchart" viewBox="0 0 894 76" width="894" height="76" style="max-width:100%;height:auto;--_bg:var(--pele-bg,#fff);--_fg:var(--pele-fg,#1f1f1f);--_m:var(--pele-muted,#6e6e6e);--_l:var(--pele-line,#1f1f1f);--_s:var(--pele-surface,#f3f3f3);--_a:var(--pele-surface-alt,#e6e6e6);--_b:var(--pele-border,#8a8a8a);--_c:var(--pele-accent,#5b7bd5);color:var(--_fg);--_r:var(--pele-radius,4px);--_fm:var(--pele-font-mono,monospace);font:14px sans-serif;letter-spacing:normal;word-spacing:normal;text-transform:none;direction:ltr;font-family:var(--pele-font,sans-serif)" fill="var(--_fg)" role="graphics-document document" aria-roledescription="flowchart"><g class="pele-edges" fill="none" stroke="var(--_l)" stroke-linecap="round"><g class="pele-edge" data-id="L_M_C_0"><path d="M135.06,38L176.06,38"/><path class="pele-marker" d="M183.06,38L175.06,41.36L175.06,34.64Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_C_T_0"><path d="M327.21,38L368.21,38"/><path class="pele-marker" d="M375.21,38L367.21,41.36L367.21,34.64Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_T_B_0"><path d="M593.29,38L634.29,38"/><path class="pele-marker" d="M641.29,38L633.29,41.36L633.29,34.64Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_B_X_0"><path d="M759.78,38L800.78,38"/><path class="pele-marker" d="M807.78,38L799.78,41.36L799.78,34.64Z" fill="var(--_l)" stroke="none"/></g></g><g class="pele-nodes"><g class="pele-node pele-shape-rect" data-id="M" transform="translate(71.53,38)"><rect x="-63.53" y="-30" width="127.06" height="60" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r)"/><text class="pele-label" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-4.1">package.blood</tspan><tspan x="0" y="13.9">manifiesto</tspan></text></g><g class="pele-node pele-shape-rect ok" data-id="C" transform="translate(255.13,38)"><rect x="-72.07" y="-30" width="144.15" height="60" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r);fill:#e6f2f0;stroke:#0f766e;"/><text class="pele-label" style="fill:#1f2933;" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-4.1">blood check</tspan><tspan x="0" y="13.9">tipos y ownership</tspan></text></g><g class="pele-node pele-shape-rect ok" data-id="T" transform="translate(484.25,38)"><rect x="-109.04" y="-30" width="218.08" height="60" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r);fill:#e6f2f0;stroke:#0f766e;"/><text class="pele-label" style="fill:#1f2933;" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-4.1">blood test</tspan><tspan x="0" y="13.9">24 comprobaciones headless</tspan></text></g><g class="pele-node pele-shape-rect ok" data-id="B" transform="translate(700.53,38)"><rect x="-59.24" y="-30" width="118.49" height="60" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r);fill:#e6f2f0;stroke:#0f766e;"/><text class="pele-label" style="fill:#1f2933;" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-4.1">blood build</tspan><tspan x="0" y="13.9">enlace nativo</tspan></text></g><g class="pele-node pele-shape-rect ok" data-id="X" transform="translate(846.79,38)"><rect x="-39.01" y="-22.5" width="78.01" height="45" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r);fill:#e6f2f0;stroke:#0f766e;"/><text class="pele-label" style="fill:#1f2933;" x="0" y="4.9" text-anchor="middle">binario</text></g></g></svg>
+    <figcaption><b>D · Cuatro comandos, cuatro pruebas distintas.</b> <code>check</code> comprueba tipos, ownership y efectos; <code>test</code> ejecuta comportamiento sin terminal; <code>build</code> es el único que compila C y enlaza — es el que dice si existe un binario.</figcaption>
+  </figure>
+</section>
+
+<!-- ===== EJERCICIOS ===== -->
+<section id="ejercicios">
+  <h2><span class="n">5</span>Ejercicios</h2>
+  <p class="h2sub">Cinco checkpoints. Si uno falla, usa su línea de rescate y sigue.</p>
+
+  <article class="ex" id="e1">
+    <h3>E1 · Correr el bucle <span class="time">· 5 min</span></h3>
+    <p>Clona el repo y demuestra la línea base antes de tocar nada.</p>
+    <pre>git clone https://github.com/jlmarting/calculator-blood.git
+cd calculator-blood
+blood pkg lock &amp;&amp; blood test</pre>
+    <p class="cp"><b>Checkpoint:</b> ves <code>24 passed</code> (o <code>ok … passed=24 failed=0</code>). Son 16 comprobaciones de aritmética y 8 de interfaz, sin terminal.</p>
+    <p class="rescue"><b>Si te atascas:</b> <code>blood --version</code> debe ser 0.0.22; <code>blood toolchain list</code> enseña las versiones instaladas; <code>blood pkg fetch</code> reintenta la descarga.</p>
+  </article>
+
+  <article class="ex" id="e2">
+    <h3>E2 · Rompe las reglas y lee los slugs <span class="time">· 12 min</span></h3>
+    <p>En <code>calc_tests.blood</code>, comete tres errores a propósito, de uno en uno, y ejecuta <code>blood check</code> tras cada uno. Copia el <b>slug</b> con el que empieza cada error.</p>
+    <pre>1. cambia la primera línea de un test a:   let mut c = Calc.new()
+2. renombra test "backspace removes a digit" a:   test "backspace" { ... }
+3. en calc.blood, cambia la firma de press_op a:  pub fn press_op(mut c: Calc, op: Op)
+   (quita `move`) — y ejecuta blood check</pre>
+    <p class="cp"><b>Checkpoint:</b> sabes nombrar tres slugs: <code>old_syntax</code>, <code>duplicate_definition</code>, <code>moved_read_param</code> — y en cada caso el mensaje trae el arreglo.</p>
+    <p class="rescue"><b>Si te atascas:</b> <code>git checkout -- calc_tests.blood calc.blood</code> restaura ambos ficheros. Si el tercer error no salta, comprueba que <code>press_op</code> sigue teniendo <code>c.pending = .Some(op)</code>.</p>
+  </article>
+
+  <article class="ex" id="e3">
+    <h3>E3 · Aritmética exacta <span class="time">· 8 min</span></h3>
+    <p>Añade un test para la trampa decimal, con las llamadas que ya existen:</p>
+    <pre>test "point one plus point two" {
+    let c = Calc.new()
+    press_digit(mut c, 0)
+    press_point(mut c)
+    press_digit(mut c, 1)
+    press_op(mut c, .Add)
+    press_digit(mut c, 0)
+    press_point(mut c)
+    press_digit(mut c, 2)
+    press_equals(mut c)
+    expect(c, "0.3")
+}</pre>
+    <p class="cp"><b>Checkpoint:</b> <code>blood test -k "point one"</code> pasa — el display dice <code>0.3</code>, no <code>0.30000000000000004</code>. Luego, en un test de prueba, imprime <code>let x: f64 = 0.1 + 0.2</code> en <code>"${x}"</code> y compara lo que muestra el interpolador de coma flotante con la respuesta en enteros fijos.</p>
+    <p class="rescue"><b>Si te atascas:</b> si el test falla al compilar, lee el <code>mut</code> que falta en el argumento; cada llamada <code>press_*</code> necesita <code>mut c</code>.</p>
+  </article>
+
+  <article class="ex" id="e4">
+    <h3>E4 · Maneja la app <span class="time">· 10 min</span></h3>
+    <p>Compila el binario release y úsalo como un usuario: teclado y ratón.</p>
+    <pre>blood build --release -o calculator
+./calculator</pre>
+    <p>Prueba: <code>2+3</code> <span class="kbd">Enter</span> → <code>5</code> · <code>12.5*4</code> <span class="kbd">Enter</span> → <code>50</code> · <code>7/0</code> <span class="kbd">Enter</span> → <code>error</code> · <span class="kbd">Esc</span> → <code>0</code> · <code>50</code> <code>%</code> → <code>0.5</code>. Haz clic en una tecla y mira cómo se enciende un instante; pulsa teclas y mira cómo se enciende la misma tecla.</p>
+    <p class="cp"><b>Checkpoint:</b> los seis comportamientos se cumplen y la tecla pulsada queda resaltada ~140 ms. <span class="kbd">q</span> sale.</p>
+    <p class="rescue"><b>Si te atascas:</b> ejecútalo desde la raíz del repo (donde está <code>package.blood</code>); si la ventana se ve rota, redimensiona el terminal o usa tmux a 80×24. Si estás en Windows, cambia a Linux/macOS (objetivo experimental).</p>
+  </article>
+
+  <article class="ex" id="e5">
+    <h3>E5 · Lee el compilador, no la documentación <span class="time">· 5 min, opcional</span></h3>
+    <p>Los slugs se buscan. En un clon del repositorio del compilador:</p>
+    <pre>rg -n "moved_read_param" compiler/
+rg -n "NATIVE_EXTERNAL_NO_ASM_FLAGS" compiler/</pre>
+    <p class="cp"><b>Checkpoint:</b> encuentras la regla y su motivo en una línea en <code>compiler/</code>. Cuando una guía diverge del compilador (pre-alpha), el texto del rechazo y su implementación son la fuente de verdad.</p>
+    <p class="rescue"><b>Si te atascas:</b> usa <code>grep -rn</code> en vez de <code>rg</code>; busca solo en el árbol <code>compiler/</code>, no en todo el repo.</p>
+  </article>
+</section>
+
+<!-- ===== CHULETA ===== -->
+<section id="chuleta">
+  <h2><span class="n">6</span>Chuleta C# → Blood</h2>
+  <p class="h2sub">La tabla de traducción de los reflejos de arriba.</p>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>C#</th><th>Blood</th><th>Por qué difiere</th></tr></thead>
+      <tbody>
+        <tr><td><code>var x = …; x = …;</code></td><td><code>let x = …; x = …</code></td><td>Los locales son mutables; <code>let mut</code> es un error.</td></tr>
+        <tr><td><code>class</code> / <code>record struct</code></td><td><code>struct</code> + <code>@derive(Copy)</code></td><td>Los valores copian; sin referencias ocultas; lint avisa <code>unmarked_copy</code>.</td></tr>
+        <tr><td>inicialización implícita a cero</td><td>defaults de campo <code>f: T = valor</code></td><td><code>Calc {}</code> exige todos los campos con default.</td></tr>
+        <tr><td><code>T?</code>, <code>null</code></td><td><code>Option&lt;T&gt;</code>, <code>.Some</code>/<code>.None</code>, <code>??</code></td><td>Sin nulo; dos estados en el tipo.</td></tr>
+        <tr><td><code>x.Method(y)</code> mutando <code>this</code></td><td><code>f(mut x, y)</code></td><td>El llamador concede la mutación; los parámetros son préstamos de lectura.</td></tr>
+        <tr><td>parámetro guardado en un campo</td><td><code>move p: T</code> en la firma</td><td>Si no, <code>moved_read_param</code>.</td></tr>
+        <tr><td><code>throw</code> / excepciones</td><td><code>Option</code> o <code>fails { E }</code>, <code>? / ?? / try-catch</code></td><td>El fallo está en el tipo y se trata en la llamada.</td></tr>
+        <tr><td><code>string</code> (inmutable, con dueño)</td><td><code>str</code> (vista prestada)</td><td>Sin parámetros de vida: no devuelvas vistas de locales.</td></tr>
+        <tr><td>resultado de <code>StringBuilder</code></td><td>out-param <code>mut out: std.bytes.Bytes</code></td><td>El llamador posee el búfer; se lee con <code>to_str() ?? ""</code>.</td></tr>
+        <tr><td><code>double.ToString("G")</code></td><td>entero fijo <code>i64</code> ×10<sup>6</sup> + formateador propio</td><td><code>${f64}</code> imprime <code>7.0</code> y 17 dígitos.</td></tr>
+        <tr><td><code>[Fact]</code> en una clase de tests</td><td><code>test "nombre" { }</code> en el namespace del paquete</td><td>El nombre del test es una definición (las colisiones son error).</td></tr>
+        <tr><td><code>button.Click += handler</code></td><td>enum <code>Msg</code> + <code>apply</code> + <code>draw</code></td><td>Un solo punto de mutación; ratón y teclado comparten mensajes.</td></tr>
+        <tr><td><code>Console</code> / <code>DateTime.Now</code></td><td><code>needs { … }</code> + <code>provide { … }</code></td><td>Los efectos son capacidades en la firma.</td></tr>
+        <tr><td><code>PackageReference</code> de NuGet</td><td><code>package.blood</code> <code>Dep</code>/<code>Grant</code> + <code>package.lock</code></td><td>Deps <code>.Blood</code> atadas a la toolchain; capacidades concedidas explícitamente.</td></tr>
+        <tr><td><code>dotnet build</code> / <code>dotnet test</code></td><td><code>blood check</code> · <code>test</code> · <code>lint</code> · <code>build</code></td><td>Pruebas distintas: tipos, comportamiento, avisos, enlace.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ===== BORDES ===== -->
+<section id="bordes">
+  <h2><span class="n">7</span>Dónde Blood sigue áspero</h2>
+  <p class="h2sub">Lo que no conviene extrapolar de un taller.</p>
+  <details>
+    <summary>Pre-alpha significa lo que dice</summary>
+    <div class="body"><p>Antes de 1.0 no hay compatibilidad hacia atrás: sintaxis, flags de CLI y APIs de paquetes pueden cambiar entre versiones. Fija la toolchain (aquí 0.0.22) y guarda <code>package.lock</code> en git. También es el motivo de que los diagnósticos lleven nombre: la regla es más estable que el texto.</p></div>
+  </details>
+  <details>
+    <summary>La documentación puede ir por detrás del compilador</summary>
+    <div class="body"><p>Dos páginas del mismo repo pueden contradecirse (una decía <code>ui.run</code>, otra <code>ui.app.run</code>). Cuando pasa, mandan el texto del rechazo y las guías integradas: <code>blood guide &lt;tema&gt;</code>, <code>blood show --docs &lt;símbolo&gt;</code>.</p></div>
+  </details>
+  <details>
+    <summary>Las ventanas nativas están bloqueadas para proyectos externos hoy</summary>
+    <div class="body"><p><code>pkg/ui</code> (ventanas GPU de escritorio) no se puede enlazar como paquete externo en Linux: el compilador compila el C de paquetes externos con <code>-fno-gnu-inline-asm</code> y <code>pkg/ui</code> declara sus bibliotecas Linux con asm GNU. Reproducido con 0.0.22 y 0.0.19; seguimiento upstream en el issue 229 del repositorio del compilador. Por eso esta calculadora es una TUI: <code>pkg/tui</code> es Blood puro y funciona desde un proyecto externo. Si se levanta la restricción, el mismo <code>calc.blood</code> se puede manejar con <code>ui.app.run</code>.</p></div>
+  </details>
+  <details>
+    <summary>Plataformas y criptografía</summary>
+    <div class="body"><p>Linux x86-64/arm64 y macOS Apple Silicon son los caminos felices; Windows es experimental. La criptografía y TLS no están auditados; no los uses en producción. El checker de ownership tiene huecos conocidos que conviene leer en la política de seguridad del repositorio.</p></div>
+  </details>
+</section>
+
+<!-- ===== CHECKPOINT ===== -->
+<section id="checkpoint">
+  <h2><span class="n">8</span>Checkpoint</h2>
+  <p class="h2sub">El taller termina aquí — no en una llamada a la acción.</p>
+  <div class="two">
+    <div>
+      <ul class="chk">
+        <li>Sabes explicar por qué <code>Calc {}</code> necesita defaults en los campos y por qué <code>@derive(Copy)</code> hace el estado barato de probar.</li>
+        <li>Puedes predecir que <code>press_digit(mut c, 2)</code> necesita <code>mut</code> en la llamada y qué te está diciendo <code>moved_read_param</code>.</li>
+        <li>Puedes decir por qué el display son enteros fijos y por qué <code>line</code> escribe en un <code>Bytes</code> del llamador en vez de devolver un <code>str</code>.</li>
+        <li>Sabes nombrar las tres ideas: el compilador como spec, mutación/efectos explícitos, estado puro + cáscara tonta.</li>
+      </ul>
+    </div>
+    <div>
+      <div class="fact">
+        <div class="big">Siguiente <small>paso</small></div>
+        <h3>Quédate el repo como referencia</h3>
+        <p>El proyecto publicado tiene el código, los tests y un README; los cuatro comandos del diagrama D son todo el bucle. Para profundizar: ejecuta <code>blood guide language</code>, <code>blood guide ownership</code> y <code>blood guide effects</code> desde una toolchain instalada.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== GLOSARIO ===== -->
+<section id="glosario">
+  <h2><span class="n">9</span>Glosario</h2>
+  <p class="h2sub">Términos usados en este documento, para quien no es especialista en Blood.</p>
+  <dl class="glosario">
+    <dt>Blood</dt><dd>Lenguaje de sistemas que compila a código nativo y WebAssembly; self-hosting (compilador, stdlib y paquetes escritos en Blood); pre-alpha.</dd>
+    <dt>Toolchain</dt><dd>Distribución versionada de Blood (<code>0.0.22</code>). <code>blood toolchain install</code> descarga una; los paquetes <code>.Blood</code> siguen la versión del compilador que ejecutas.</dd>
+    <dt>Store</dt><dd><code>.blood/store</code>: caché incremental en disco que <code>blood</code> construye en un proyecto. Git lo ignora; hace rápido el segundo <code>test</code>.</dd>
+    <dt>Manifiesto</dt><dd><code>package.blood</code>: metadatos del paquete escritos como datos Blood — nombre, entry, dependencias, permisos de capacidad, FFI.</dd>
+    <dt>Slug</dt><dd>Identificador estable al principio de un rechazo del compilador (<code>old_syntax</code>, <code>moved_read_param</code>). Se busca en <code>compiler/</code>.</dd>
+    <dt>Función pura</dt><dd>Función sin <code>needs</code>: no puede tocar ficheros, reloj, red ni terminal. <code>calc.blood</code> es entero puro.</dd>
+    <dt>Capacidad</dt><dd>Lo que una función o paquete puede tocar (<code>.Fs</code>, <code>.Env</code>, <code>.Stdio</code>, <code>.Clock</code>…). Se declara con <code>needs</code> y se concede a dependencias con <code>Dep { caps }</code>/<code>Grant</code>.</dd>
+    <dt><code>needs</code> / <code>provide</code></dt><dd><code>needs</code> declara los servicios que usa una función; <code>provide</code> suministra implementaciones en <code>main</code> o en tests.</dd>
+    <dt><code>Option&lt;T&gt;</code></dt><dd>O <code>.Some(valor)</code> o <code>.None</code>; sustituye a las referencias anulables.</dd>
+    <dt><code>Copy</code></dt><dd><code>@derive(Copy)</code>: el struct copia por valor y no puede poseer memoria dinámica. <code>Calc</code> es <code>Copy</code>.</dd>
+    <dt><code>mut</code> / <code>move</code></dt><dd>En la llamada, <code>mut x</code> concede la mutación; en la firma, <code>move p: T</code> toma la propiedad del parámetro.</dd>
+    <dt>Out-param</dt><dd>Parámetro de salida propiedad del llamador (<code>mut out: std.bytes.Bytes</code>) para que la función escriba texto sin devolver una vista colgada.</dd>
+    <dt>Vista <code>str</code></dt><dd>Trozo prestado de texto sin parámetros de vida; no debe sobrevivir al búfer al que apunta.</dd>
+    <dt><code>std.bytes.Bytes</code></dt><dd>Búfer de bytes con dueño y crecimiento, con <code>push_str</code>, <code>push_i64</code> y <code>to_str()</code> (que valida UTF-8).</dd>
+    <dt>Entero fijo</dt><dd>Valor decimal guardado como entero escalado por 10<sup>6</sup> (<code>1.5</code> → <code>1_500_000</code>): aritmética exacta y formato estable.</dd>
+    <dt><code>Msg</code> / MVU</dt><dd>Model–View–Update: la entrada produce mensajes, un <code>apply</code> muta el estado, <code>draw</code> pinta desde el estado.</dd>
+    <dt><code>pkg/tui</code></dt><dd>Toolkit de UI de terminal de Blood (celdas, layout, foco, arnés de test headless). Blood puro, sin fuentes C.</dd>
+    <dt><code>TestApp</code></dt><dd>Arnés de test headless de <code>pkg/tui</code>: pinta un frame en memoria, deja leerlo como texto y admite bytes/teclas.</dd>
+    <dt>Headless</dt><dd>Funciona sin ventana de terminal ni tty; lo usan los tests para correr en CI o dentro de un bucle de agente.</dd>
+    <dt>Lock (<code>package.lock</code>)</dt><dd>Fichero que fija exactamente qué contenido de dependencias se descargó; se versiona en git.</dd>
+  </dl>
+  <p class="glosario-note">Los términos que aparecen en el código y en los mensajes del propio compilador se dejan en su forma original (por ejemplo <code>moved_read_param</code>) para que puedas buscarlos.</p>
+</section>
+
+<footer class="end">
+  <p><b>Taller · De C# a Blood</b> · construido sobre el proyecto publicado <code>calculator-blood</code> (calculadora en Blood con UI de terminal <code>pkg/tui</code>, toolchain 0.0.22, 24 tests, MIT).</p>
+  <p>Fichero único autosuficiente: sin CDN, ni fuentes, ni imágenes, ni JavaScript en ejecución. Los diagramas son SVG inline compilados en autoría. Si lo imprimes, todas las secciones se mantienen legibles.</p>
+</footer>
+
+</div>
+</body>
+</html>
