@@ -277,14 +277,14 @@
   <p class="h2sub">What Blood is, what we build, and why a C# developer will recognise half of it.</p>
   <div class="brief-grid">
     <div><h3>What Blood is</h3><p>A systems language that compiles to native code and WebAssembly. It is <b>self-hosting</b>: compiler, standard library and UI packages are written in Blood. No garbage collector — ownership is checked at compile time, with no lifetime annotations. It is <b>pre-alpha</b>: no backward compatibility before 1.0, and some corners (crypto, TLS, Windows) are explicitly not production-ready.</p></div>
-    <div><h3>What you build</h3><p>A calculator: four operations, decimals, sign flip, percent, AC/C, backspace, keyboard and mouse. The interface is a terminal UI from <code>pkg/tui</code> (the toolkit that ships with the language), so there are no native libraries to install. It is the published project <code>calculator-blood</code>: two source files, two test files, 24 tests, toolchain 0.0.22.</p></div>
+    <div><h3>What you build</h3><p>A calculator: four operations, decimals, sign flip, percent, AC/C, backspace, keyboard and mouse. The interface is a terminal UI from <code>pkg/tui</code> (the toolkit that ships with the language), so there are no native libraries to install. It is the published project <code>calculator-blood</code>: three source files, three test files, 31 tests, toolchain 0.0.26.</p></div>
     <div><h3>Why C# is a fair starting point</h3><p>Both are statically typed with generics, enums, pattern matching and a familiar <code>namespace</code>. What changes is where the language puts the cost: <b>who may mutate</b>, <b>what a value owns</b>, and <b>what code may touch the world</b>. Those three questions drive almost every step below.</p></div>
     <div><h3>How to read this page</h3><p>Each step has the same shape: <b>C# reflex</b> (what you would write first) side by side with <b>Blood</b> (what compiles), a <b>why</b>, a <b>friction</b> level with the exact diagnostic text, and <b>what it buys</b> for a human and for an agent. Exercises sit in one block near the end; the glossary is last.</p></div>
   </div>
   <div class="glance">
     <div class="glance-card">
       <h4><span class="p hecho">tool</span> Toolchain · the compiler you pin</h4>
-      <p>Blood is distributed as versioned toolchains (here <code>0.0.22</code>). The language packages you depend on are fetched <b>at the version of your compiler</b>, not at whatever a registry says is latest.</p>
+      <p>Blood is distributed as versioned toolchains (here <code>0.0.26</code>). The language packages you depend on are fetched <b>at the version of your compiler</b>, not at whatever a registry says is latest.</p>
     </div>
     <div class="glance-card">
       <h4><span class="p b0">tool</span> Store · the incremental cache</h4>
@@ -320,9 +320,9 @@
     </div>
   </div>
   <div class="grid-3" style="margin-top:14px">
-    <div class="fact"><div class="big">24 <small>tests</small></div><h3>16 arithmetic · 8 interface</h3><p>They run without a terminal: <code>blood test</code> is the inner loop.</p></div>
+    <div class="fact"><div class="big">31 <small>tests</small></div><h3>16 arithmetic · 8 terminal · 7 window</h3><p>They run without a terminal: <code>blood test</code> is the inner loop.</p></div>
     <div class="fact"><div class="big">10<sup>6</sup> <small>scale</small></div><h3>Fixed-point integers</h3><p>No floating point in the state: <code>0.1 + 0.2</code> cannot drift into <code>0.30000000000000004</code>.</p></div>
-    <div class="fact"><div class="big">0 <small>native deps</small></div><h3>Pure Blood + its stdlib</h3><p><code>pkg/tui</code> ships no C of its own; the app links nothing extra.</p></div>
+    <div class="fact"><div class="big">0 <small>native deps</small></div><h3>Pure Blood + its stdlib</h3><p><code>pkg/tui</code> ships no C of its own; the terminal build links nothing extra.</p></div>
   </div>
 </section>
 
@@ -334,20 +334,20 @@
 curl -fsSLO https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh
 sh install.sh
 export PATH="$HOME/.blood/bin:$PATH"
-blood toolchain install 0.0.22
-blood toolchain default 0.0.22
-blood --version          # expect 0.0.22
+blood toolchain install 0.0.26
+blood toolchain default 0.0.26
+blood --version          # expect 0.0.26
 
 # 2. project
 git clone https://github.com/jlmarting/calculator-blood.git
 cd calculator-blood
 blood pkg lock           # fetches the .Blood packages
-blood test               # expect: 24 passed</pre>
+blood test               # expect: 31 passed</pre>
   <div class="tbl-wrap">
     <table>
       <thead><tr><th>Min</th><th>Block</th><th>What happens</th></tr></thead>
       <tbody>
-        <tr><td class="num">0–5</td><td>Setup</td><td>Install toolchain 0.0.22, clone, <code>blood test</code> green (24/24)</td></tr>
+        <tr><td class="num">0–5</td><td>Setup</td><td>Install toolchain 0.0.26, clone, <code>blood test</code> green (31/31)</td></tr>
         <tr><td class="num">5–15</td><td>S1–S2</td><td>Manifest and toolchain pin; values, defaults, <code>Copy</code>, <code>Option</code></td></tr>
         <tr class="hl"><td class="num">15–27</td><td>S3</td><td>Mutation at the call site, moves, <code>moved_read_param</code> — exercise E2</td></tr>
         <tr><td class="num">27–38</td><td>S4</td><td>Fixed-point numbers, views without lifetimes, the <code>Bytes</code> out-param — exercise E3</td></tr>
@@ -539,7 +539,7 @@ pub fn line(c: Calc, mut out: std.bytes.Bytes) {
 }
 
 // blood test -k "add"   -> one test
-// blood test            -> 24 passed
+// blood test            -> 31 passed
 
 // the frame is text, no terminal needed:
 let app = tui.TestApp.new&lt;Msg&gt;(80, 24)
@@ -591,7 +591,7 @@ if tui.matches_chord(tui.chord('7', 0), ev) {
   </figure>
   <p class="why"><b>Why.</b> This is model–view–update (the pattern behind Elm, Redux and SwiftUI's state model), not event handlers with widgets as storage. Two consequences in the real code: <code>v.button</code> joins the focus ring and <code>Enter</code> activates the focused button (the first is AC), so the keypad uses <code>box_keyed</code> + <code>on_click</code> and leaves <code>Enter</code> free for <code>=</code>. And the toolkit only realises hover, not “pressed”: the press flash stores <code>flash_key</code> and a deadline in state, <code>draw</code> compares against <code>now_ns</code>, and <code>RunConfig { tick_ms: 40 }</code> wakes the loop so the light turns itself off.</p>
   <div class="buys">
-    <div><h4>Developer</h4><p>View and logic change independently: the arithmetic never imported a UI type, so swapping <code>pkg/ui</code> for <code>pkg/tui</code> (step S7 note) changed only <code>main.blood</code>. A frame is text you can assert on.</p></div>
+    <div><h4>Developer</h4><p>View and logic change independently: the arithmetic never imported a UI type, so adding the native <code>pkg/ui</code> window in <code>native.blood</code> (step S7 note) reused <code>calc.blood</code> untouched — the two builds differ only in their view file. A frame is text you can assert on.</p></div>
     <div><h4>Agent</h4><p>One enum, one mutation point, one pure draw: an agent can add a key by adding a variant and a handler instead of guessing which widget owns state. Tests catch regressions without launching a window.</p></div>
   </div>
   <p class="fric"><span class="b mid">Friction · medium</span> Different architecture, not different syntax. Also expect to pass <code>now_ns</code> around: time is a dependency, not an ambient call.</p>
@@ -635,7 +635,7 @@ provide { std.sys.Host, std.os.Libc, std.os.ExitCleanup,
     <div><h4>Developer</h4><p>I/O and time become visible at the type level: reviewing a function is reading its <code>needs</code>. Tests of pure code need nothing; tests with effects get deterministic doubles.</p></div>
     <div><h4>Agent</h4><p>The permission surface of any function is in its signature. An agent can tell a pure change from one that reads the clock or the network without tracing the call graph, and the compiler rejects an undeclared effect instead of letting it slip into a test.</p></div>
   </div>
-  <p class="fric"><span class="b mid">Friction · medium</span> Coming from C#, <code>Console.WriteLine</code> just works; here every effect is a capability you thread from <code>main</code>. As compensation, the compiler tells you which one is missing. (Native UI note: <code>pkg/ui</code> currently cannot be linked as an external dependency on Linux because external package C is compiled without GNU asm; the TUI toolkit <code>pkg/tui</code> works and that is what this project uses. Tracked upstream in the compiler repo, issue 229.)</p>
+  <p class="fric"><span class="b mid">Friction · medium</span> Coming from C#, <code>Console.WriteLine</code> just works; here every effect is a capability you thread from <code>main</code>. As compensation, the compiler tells you which one is missing. (Native UI note: <code>pkg/ui</code> links again as an external dependency from Blood <code>0.0.24</code> on — the fix for issue 229 — and this repository now ships <code>native.blood</code>; on Linux it still needs Clang 19+ and <code>wgpu-native</code>, so the terminal build stays the default.)</p>
 </section>
 
 <!-- ===== DIAGRAMS ===== -->
@@ -647,7 +647,7 @@ provide { std.sys.Host, std.os.Libc, std.os.ExitCleanup,
     <figcaption><b>C · Exact numbers.</b> Typed digits stay as an integer mantissa plus a decimal count; the value is converted to fixed-point <code>i64</code> (×10<sup>6</sup>) only when an operation needs it; the formatter trims trailing zeros and writes into a caller-owned <code>Bytes</code>.</figcaption>
   </figure>
   <figure class="diagram">
-    <svg xmlns="http://www.w3.org/2000/svg" class="pele pele-flowchart" viewBox="0 0 820 76" width="820" height="76" style="max-width:100%;height:auto;--_bg:var(--pele-bg,#fff);--_fg:var(--pele-fg,#1f1f1f);--_m:var(--pele-muted,#6e6e6e);--_l:var(--pele-line,#1f1f1f);--_s:var(--pele-surface,#f3f3f3);--_a:var(--pele-surface-alt,#e6e6e6);--_b:var(--pele-border,#8a8a8a);--_c:var(--pele-accent,#5b7bd5);color:var(--_fg);--_r:var(--pele-radius,4px);--_fm:var(--pele-font-mono,monospace);font:14px sans-serif;letter-spacing:normal;word-spacing:normal;text-transform:none;direction:ltr;font-family:var(--pele-font,sans-serif)" fill="var(--_fg)" role="graphics-document document" aria-roledescription="flowchart"><g class="pele-edges" fill="none" stroke="var(--_l)" stroke-linecap="round"><g class="pele-edge" data-id="L_M_C_0"><path d="M135.06,38L176.06,38"/><path class="pele-marker" d="M183.06,38L175.06,41.36L175.06,34.64Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_C_T_0"><path d="M333.44,38L374.44,38"/><path class="pele-marker" d="M381.44,38L373.44,41.36L373.44,34.64Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_T_B_0"><path d="M538.05,38L579.05,38"/><path class="pele-marker" d="M586.05,38L578.05,41.36L578.05,34.64Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_B_X_0"><path d="M689.75,38L730.75,38"/><path class="pele-marker" d="M737.75,38L729.75,41.36L729.75,34.64Z" fill="var(--_l)" stroke="none"/></g></g><g class="pele-nodes"><g class="pele-node pele-shape-rect" data-id="M" transform="translate(71.53,38)"><rect x="-63.53" y="-30" width="127.06" height="60" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r)"/><text class="pele-label" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-4.1">package.blood</tspan><tspan x="0" y="13.9">manifest</tspan></text></g><g class="pele-node pele-shape-rect ok" data-id="C" transform="translate(258.25,38)"><rect x="-75.19" y="-30" width="150.38" height="60" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r);fill:#e6f2f0;stroke:#0f766e;"/><text class="pele-label" style="fill:#1f2933;" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-4.1">blood check</tspan><tspan x="0" y="13.9">types &amp; ownership</tspan></text></g><g class="pele-node pele-shape-rect ok" data-id="T" transform="translate(459.74,38)"><rect x="-78.31" y="-30" width="156.61" height="60" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r);fill:#e6f2f0;stroke:#0f766e;"/><text class="pele-label" style="fill:#1f2933;" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-4.1">blood test</tspan><tspan x="0" y="13.9">24 behavior checks</tspan></text></g><g class="pele-node pele-shape-rect ok" data-id="B" transform="translate(637.9,38)"><rect x="-51.85" y="-30" width="103.7" height="60" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r);fill:#e6f2f0;stroke:#0f766e;"/><text class="pele-label" style="fill:#1f2933;" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-4.1">blood build</tspan><tspan x="0" y="13.9">native link</tspan></text></g><g class="pele-node pele-shape-rect ok" data-id="X" transform="translate(774.81,38)"><rect x="-37.06" y="-22.5" width="74.12" height="45" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r);fill:#e6f2f0;stroke:#0f766e;"/><text class="pele-label" style="fill:#1f2933;" x="0" y="4.9" text-anchor="middle">binary</text></g></g></svg>
+    <svg xmlns="http://www.w3.org/2000/svg" class="pele pele-flowchart" viewBox="0 0 820 76" width="820" height="76" style="max-width:100%;height:auto;--_bg:var(--pele-bg,#fff);--_fg:var(--pele-fg,#1f1f1f);--_m:var(--pele-muted,#6e6e6e);--_l:var(--pele-line,#1f1f1f);--_s:var(--pele-surface,#f3f3f3);--_a:var(--pele-surface-alt,#e6e6e6);--_b:var(--pele-border,#8a8a8a);--_c:var(--pele-accent,#5b7bd5);color:var(--_fg);--_r:var(--pele-radius,4px);--_fm:var(--pele-font-mono,monospace);font:14px sans-serif;letter-spacing:normal;word-spacing:normal;text-transform:none;direction:ltr;font-family:var(--pele-font,sans-serif)" fill="var(--_fg)" role="graphics-document document" aria-roledescription="flowchart"><g class="pele-edges" fill="none" stroke="var(--_l)" stroke-linecap="round"><g class="pele-edge" data-id="L_M_C_0"><path d="M135.06,38L176.06,38"/><path class="pele-marker" d="M183.06,38L175.06,41.36L175.06,34.64Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_C_T_0"><path d="M333.44,38L374.44,38"/><path class="pele-marker" d="M381.44,38L373.44,41.36L373.44,34.64Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_T_B_0"><path d="M538.05,38L579.05,38"/><path class="pele-marker" d="M586.05,38L578.05,41.36L578.05,34.64Z" fill="var(--_l)" stroke="none"/></g><g class="pele-edge" data-id="L_B_X_0"><path d="M689.75,38L730.75,38"/><path class="pele-marker" d="M737.75,38L729.75,41.36L729.75,34.64Z" fill="var(--_l)" stroke="none"/></g></g><g class="pele-nodes"><g class="pele-node pele-shape-rect" data-id="M" transform="translate(71.53,38)"><rect x="-63.53" y="-30" width="127.06" height="60" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r)"/><text class="pele-label" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-4.1">package.blood</tspan><tspan x="0" y="13.9">manifest</tspan></text></g><g class="pele-node pele-shape-rect ok" data-id="C" transform="translate(258.25,38)"><rect x="-75.19" y="-30" width="150.38" height="60" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r);fill:#e6f2f0;stroke:#0f766e;"/><text class="pele-label" style="fill:#1f2933;" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-4.1">blood check</tspan><tspan x="0" y="13.9">types &amp; ownership</tspan></text></g><g class="pele-node pele-shape-rect ok" data-id="T" transform="translate(459.74,38)"><rect x="-78.31" y="-30" width="156.61" height="60" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r);fill:#e6f2f0;stroke:#0f766e;"/><text class="pele-label" style="fill:#1f2933;" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-4.1">blood test</tspan><tspan x="0" y="13.9">31 behavior checks</tspan></text></g><g class="pele-node pele-shape-rect ok" data-id="B" transform="translate(637.9,38)"><rect x="-51.85" y="-30" width="103.7" height="60" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r);fill:#e6f2f0;stroke:#0f766e;"/><text class="pele-label" style="fill:#1f2933;" text-anchor="middle" xml:space="preserve"><tspan x="0" y="-4.1">blood build</tspan><tspan x="0" y="13.9">native link</tspan></text></g><g class="pele-node pele-shape-rect ok" data-id="X" transform="translate(774.81,38)"><rect x="-37.06" y="-22.5" width="74.12" height="45" fill="var(--_s)" stroke="var(--_b)" style="rx:var(--_r);fill:#e6f2f0;stroke:#0f766e;"/><text class="pele-label" style="fill:#1f2933;" x="0" y="4.9" text-anchor="middle">binary</text></g></g></svg>
     <figcaption><b>D · Four commands, four different proofs.</b> <code>check</code> types and checks ownership and effects; <code>test</code> runs behaviour without a terminal; <code>build</code> is the only one that compiles C and links — it is the one that says whether a binary exists.</figcaption>
   </figure>
 </section>
@@ -663,8 +663,8 @@ provide { std.sys.Host, std.os.Libc, std.os.ExitCleanup,
     <pre>git clone https://github.com/jlmarting/calculator-blood.git
 cd calculator-blood
 blood pkg lock &amp;&amp; blood test</pre>
-    <p class="cp"><b>Checkpoint:</b> you see <code>24 passed</code> (or <code>ok … passed=24 failed=0</code>). That is 16 arithmetic checks and 8 interface checks, no terminal needed.</p>
-    <p class="rescue"><b>If stuck:</b> <code>blood --version</code> must be 0.0.22; <code>blood toolchain list</code> shows installed versions; <code>blood pkg fetch</code> retries the package download.</p>
+    <p class="cp"><b>Checkpoint:</b> you see <code>31 passed</code> (or <code>ok … passed=31 failed=0</code>). That is 16 arithmetic checks, 8 terminal-interface checks and 7 window checks, no terminal and no GPU needed.</p>
+    <p class="rescue"><b>If stuck:</b> <code>blood --version</code> must be 0.0.26; <code>blood toolchain list</code> shows installed versions; <code>blood pkg fetch</code> retries the package download.</p>
   </article>
 
   <article class="ex" id="e2">
@@ -751,15 +751,15 @@ rg -n "NATIVE_EXTERNAL_NO_ASM_FLAGS" compiler/</pre>
   <p class="h2sub">What not to extrapolate from one workshop.</p>
   <details>
     <summary>Pre-alpha means what it says</summary>
-    <div class="body"><p>Before 1.0 there is no backward compatibility: syntax, CLI flags and package APIs can change between releases. Pin the toolchain (here 0.0.22) and keep <code>package.lock</code> in git. This is also why diagnostics carry names: the rule is more stable than the wording.</p></div>
+    <div class="body"><p>Before 1.0 there is no backward compatibility: syntax, CLI flags and package APIs can change between releases. Pin the toolchain (here 0.0.26) and keep <code>package.lock</code> in git. This is also why diagnostics carry names: the rule is more stable than the wording.</p></div>
   </details>
   <details>
     <summary>Docs can lag the compiler</summary>
     <div class="body"><p>Two pages of the same repo can disagree (one said <code>ui.run</code>, another <code>ui.app.run</code>). When that happens, the rejection text and the built-in guides win: <code>blood guide &lt;topic&gt;</code>, <code>blood show --docs &lt;symbol&gt;</code>.</p></div>
   </details>
   <details>
-    <summary>Native windows are blocked for external projects today</summary>
-    <div class="body"><p><code>pkg/ui</code> (desktop GPU windows) cannot be linked as an external package on Linux: the compiler builds external package C with <code>-fno-gnu-inline-asm</code> and <code>pkg/ui</code> declares its Linux libraries with GNU asm. Reproduced with 0.0.22 and 0.0.19; tracked upstream as issue 229 of the compiler repository. That is why this calculator is a TUI: <code>pkg/tui</code> is pure Blood and works from an external project. If the restriction is lifted, the same <code>calc.blood</code> can be driven by <code>ui.app.run</code>.</p></div>
+    <summary>Native windows work now — with a GPU stack</summary>
+    <div class="body"><p><code>pkg/ui</code> (desktop GPU windows) used to be impossible to link as an external package on Linux: external package C is compiled with <code>-fno-gnu-inline-asm</code> and <code>pkg/ui</code> declared its Linux libraries with GNU asm. It is fixed from Blood <code>0.0.24</code> on (upstream issue 229, PR 6534). This repository now ships both doors: <code>main.blood</code> calls <code>tui.run</code> with no native code, and <code>native.blood</code> calls <code>ui.run</code>; the second needs Clang 19+ and <code>wgpu-native</code> v29 on Linux, so the terminal build stays the default.</p></div>
   </details>
   <details>
     <summary>Platforms and crypto</summary>
@@ -796,7 +796,7 @@ rg -n "NATIVE_EXTERNAL_NO_ASM_FLAGS" compiler/</pre>
   <p class="h2sub">Terms used in this document, for a reader who is not a Blood specialist.</p>
   <dl class="glosario">
     <dt>Blood</dt><dd>Systems language that compiles to native code and WebAssembly; self-hosting (compiler, stdlib and packages written in Blood); pre-alpha.</dd>
-    <dt>Toolchain</dt><dd>A versioned Blood distribution (<code>0.0.22</code>). <code>blood toolchain install</code> fetches one; <code>.Blood</code> packages follow the version of the compiler you run.</dd>
+    <dt>Toolchain</dt><dd>A versioned Blood distribution (<code>0.0.26</code>). <code>blood toolchain install</code> fetches one; <code>.Blood</code> packages follow the version of the compiler you run.</dd>
     <dt>Store</dt><dd><code>.blood/store</code>: incremental on-disk cache built by <code>blood</code> in a project. Ignored by git; makes the second <code>test</code> fast.</dd>
     <dt>Manifest</dt><dd><code>package.blood</code>: package metadata written as Blood data — name, entry, dependencies, capability grants, FFI.</dd>
     <dt>Slug</dt><dd>Stable identifier at the start of a compiler rejection (<code>old_syntax</code>, <code>moved_read_param</code>). Searchable in <code>compiler/</code>.</dd>
@@ -820,7 +820,7 @@ rg -n "NATIVE_EXTERNAL_NO_ASM_FLAGS" compiler/</pre>
 </section>
 
 <footer class="end">
-  <p><b>Workshop · From C# to Blood</b> · built from the published project <code>calculator-blood</code> (calculator in Blood with a <code>pkg/tui</code> terminal UI, toolchain 0.0.22, 24 tests, MIT).</p>
+  <p><b>Workshop · From C# to Blood</b> · built from the published project <code>calculator-blood</code> (calculator in Blood with a <code>pkg/tui</code> terminal UI and an optional <code>pkg/ui</code> window, toolchain 0.0.26, 31 tests, MIT).</p>
   <p>Self-contained single file: no CDN, no fonts, no images, no runtime JavaScript. Diagrams are inline SVG compiled at authoring time. If you print it, all sections stay readable.</p>
 </footer>
 
