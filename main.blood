@@ -4,10 +4,9 @@
 /// values and paints whatever `calc.blood` produces; all arithmetic lives in the state machine
 /// and is tested without a terminal.
 ///
-/// Why a TUI and not a native window: today `pkg/ui` cannot be linked as an external dependency
-/// on Linux — the compiler builds external package C with `-fno-gnu-inline-asm`, while `pkg/ui`
-/// declares its Linux libraries with GNU asm. `pkg/tui` is pure Blood and ships no C.
-/// If that restriction is lifted, this same state machine works behind `ui.app.run`.
+/// Why a TUI and not (only) a native window: `pkg/tui` runs wherever a terminal does and pulls
+/// no native code, so it is the default entry. `native.blood` draws the same model in a `pkg/ui`
+/// window when a GPU, `wgpu-native` and Clang 19+ are available (Blood `0.0.24` or newer).
 namespace calculator
 
 /// Interface messages. Every key and every click produces one of these, and `apply` is the only
@@ -78,28 +77,28 @@ pub struct State {
 
 // The app's own palette (not the terminal theme): near-black background, slightly lighter
 // panels, and three accents — blue for operators, red for clearing, strong blue for `=`.
-priv fn c_bg() -> tui.Color { tui.Color.hex(0x0b0e14) }
-priv fn c_panel() -> tui.Color { tui.Color.hex(0x151b24) }
-priv fn c_display() -> tui.Color { tui.Color.hex(0x080b10) }
-priv fn c_edge() -> tui.Color { tui.Color.hex(0x28313f) }
-priv fn c_edge_hot() -> tui.Color { tui.Color.hex(0x3a4658) }
-priv fn c_hover() -> tui.Color { tui.Color.hex(0x1e2733) }
-priv fn c_text() -> tui.Color { tui.Color.hex(0xe6edf7) }
-priv fn c_muted() -> tui.Color { tui.Color.hex(0x7d879c) }
-priv fn c_accent() -> tui.Color { tui.Color.hex(0x7aa2f7) }
-priv fn c_danger() -> tui.Color { tui.Color.hex(0xf7768e) }
-priv fn c_primary() -> tui.Color { tui.Color.hex(0x2f6feb) }
-priv fn c_primary_hover() -> tui.Color { tui.Color.hex(0x3b7ff0) }
+priv fn c_bg() -> ui.tokens.PackedColor { ui.tokens.PackedColor.hex(0x0b0e14) }
+priv fn c_panel() -> ui.tokens.PackedColor { ui.tokens.PackedColor.hex(0x151b24) }
+priv fn c_display() -> ui.tokens.PackedColor { ui.tokens.PackedColor.hex(0x080b10) }
+priv fn c_edge() -> ui.tokens.PackedColor { ui.tokens.PackedColor.hex(0x28313f) }
+priv fn c_edge_hot() -> ui.tokens.PackedColor { ui.tokens.PackedColor.hex(0x3a4658) }
+priv fn c_hover() -> ui.tokens.PackedColor { ui.tokens.PackedColor.hex(0x1e2733) }
+priv fn c_text() -> ui.tokens.PackedColor { ui.tokens.PackedColor.hex(0xe6edf7) }
+priv fn c_muted() -> ui.tokens.PackedColor { ui.tokens.PackedColor.hex(0x7d879c) }
+priv fn c_accent() -> ui.tokens.PackedColor { ui.tokens.PackedColor.hex(0x7aa2f7) }
+priv fn c_danger() -> ui.tokens.PackedColor { ui.tokens.PackedColor.hex(0xf7768e) }
+priv fn c_primary() -> ui.tokens.PackedColor { ui.tokens.PackedColor.hex(0x2f6feb) }
+priv fn c_primary_hover() -> ui.tokens.PackedColor { ui.tokens.PackedColor.hex(0x3b7ff0) }
 /// Background of a key while its press flash is on.
-priv fn c_lit() -> tui.Color { tui.Color.hex(0x36435c) }
+priv fn c_lit() -> ui.tokens.PackedColor { ui.tokens.PackedColor.hex(0x36435c) }
 /// Background of the `=` key while lit.
-priv fn c_lit_primary() -> tui.Color { tui.Color.hex(0x5c96f5) }
+priv fn c_lit_primary() -> ui.tokens.PackedColor { ui.tokens.PackedColor.hex(0x5c96f5) }
 
 /// One keypad key: a keyed box with a border, background and hover highlight.
 ///
 /// It uses `box_keyed` + `on_click` and **not** `button`: a `button` joins the focus ring, and
 /// `Enter` would activate the focused button (AC comes first) instead of computing.
-priv fn cell(mut v: tui.View<Msg>, key: str, label: str, move msg: Msg, fg: tui.Color, bold: bool, lit: bool) {
+priv fn cell(mut v: tui.View<Msg>, key: str, label: str, move msg: Msg, fg: ui.tokens.PackedColor, bold: bool, lit: bool) {
     let bg = if lit { c_lit() } else { c_panel() }
     let edge = if lit { c_accent() } else { c_edge() }
     v.box_keyed(key, tui.Box {
@@ -127,7 +126,7 @@ priv fn primary_cell(mut v: tui.View<Msg>, key: str, label: str, move msg: Msg, 
         background: bg,
         hover_background: c_primary_hover(),
     }) { mut v =>
-        v.text(label, tui.TextOptions { align: .Center, width: .Fill, bold: true, foreground: tui.Color.hex(0xffffff) })
+        v.text(label, tui.TextOptions { align: .Center, width: .Fill, bold: true, foreground: ui.tokens.PackedColor.hex(0xffffff) })
         v.on_click(move msg)
     }
 }

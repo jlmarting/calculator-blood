@@ -1,0 +1,280 @@
+/// The same calculator, drawn as a **native window** with `pkg/ui`.
+///
+/// Didactic: this file is a second view over `calc.blood`, not a second calculator. The window
+/// never computes: it maps mouse clicks and keyboard shortcuts to the same `Msg` values as the
+/// terminal build and paints whatever the state machine produced. All arithmetic, formatting and
+/// its 24 tests live in `calc.blood`, unchanged.
+///
+/// Why two front ends: `pkg/ui` needs a GPU (Vulkan and `wgpu-native` on Linux) and Clang 19+,
+/// while `pkg/tui` runs anywhere a terminal does. Same model, two doors.
+namespace calculator.native
+
+/// Interface messages: one per key or click, plus the timer that ends the press flash.
+@derive(Copy, Eq)
+pub enum Msg {
+    /// Digit 0..=9.
+    Digit(u8),
+    /// Decimal point.
+    Point,
+    /// Binary operator; the value travels inside the message so the view never reads state.
+    Op(calculator.Op),
+    /// `=` (or Enter): applies what is pending.
+    Eq,
+    /// AC: wipes everything.
+    Clear,
+    /// C: clears the entry only.
+    ClearEntry,
+    /// Removes one digit.
+    Back,
+    /// Sign flip.
+    Sign,
+    /// Percent (divide by 100).
+    Percent,
+    /// Sent by `apply` 140 ms after a press, to turn the key flash off.
+    FlashEnd,
+}
+
+// Stable ids for the keypad cells, as in the terminal build: the flash remembers an id, not a
+// string.
+priv const K_AC: u8 = 1
+priv const K_CE: u8 = 2
+priv const K_BACK: u8 = 3
+priv const K_DIV: u8 = 4
+priv const K_7: u8 = 5
+priv const K_8: u8 = 6
+priv const K_9: u8 = 7
+priv const K_MUL: u8 = 8
+priv const K_4: u8 = 9
+priv const K_5: u8 = 10
+priv const K_6: u8 = 11
+priv const K_SUB: u8 = 12
+priv const K_1: u8 = 13
+priv const K_2: u8 = 14
+priv const K_3: u8 = 15
+priv const K_ADD: u8 = 16
+priv const K_SIGN: u8 = 17
+priv const K_0: u8 = 18
+priv const K_POINT: u8 = 19
+priv const K_EQ: u8 = 20
+
+/// How long a key stays lit after it fires.
+const FLASH_MS: i64 = 140
+
+/// Window state. `Copy` and tiny on purpose: `draw` receives it by value on every frame, and the
+/// two display strings are formatted inside `draw` from `calc` (a `Bytes` per frame, no hidden
+/// mutable buffers in the model).
+@derive(Copy)
+pub struct State {
+    calc: calculator.Calc,
+    /// Keypad cell that fired last (0 = none), so it can be lit for a moment.
+    flash_key: u8 = 0,
+}
+
+// The app's own palette, shared with the terminal build: near-black background, slightly lighter
+// panels, three accents (blue operators, red clearing, strong blue `=`).
+priv fn c_bg() -> ui.Color { ui.Color.srgb(0x0b, 0x0e, 0x14, 1.0) }
+priv fn c_panel() -> ui.Color { ui.Color.srgb(0x15, 0x1b, 0x24, 1.0) }
+priv fn c_display() -> ui.Color { ui.Color.srgb(0x08, 0x0b, 0x10, 1.0) }
+priv fn c_edge() -> ui.Color { ui.Color.srgb(0x28, 0x31, 0x3f, 1.0) }
+priv fn c_edge_hot() -> ui.Color { ui.Color.srgb(0x3a, 0x46, 0x58, 1.0) }
+priv fn c_hover() -> ui.Color { ui.Color.srgb(0x1e, 0x27, 0x33, 1.0) }
+priv fn c_text() -> ui.Color { ui.Color.srgb(0xe6, 0xed, 0xf7, 1.0) }
+priv fn c_muted() -> ui.Color { ui.Color.srgb(0x7d, 0x87, 0x9c, 1.0) }
+priv fn c_accent() -> ui.Color { ui.Color.srgb(0x7a, 0xa2, 0xf7, 1.0) }
+priv fn c_danger() -> ui.Color { ui.Color.srgb(0xf7, 0x76, 0x8e, 1.0) }
+priv fn c_primary() -> ui.Color { ui.Color.srgb(0x2f, 0x6f, 0xeb, 1.0) }
+priv fn c_primary_hover() -> ui.Color { ui.Color.srgb(0x3b, 0x7f, 0xf0, 1.0) }
+/// Background of a key while its press flash is on.
+priv fn c_lit() -> ui.Color { ui.Color.srgb(0x36, 0x43, 0x5c, 1.0) }
+/// Background of the `=` key while lit.
+priv fn c_lit_primary() -> ui.Color { ui.Color.srgb(0x5c, 0x96, 0xf5, 1.0) }
+
+/// One keypad key: the whole box is the press target (`button_box`), so the click, the hover
+/// highlight and the accessibility node all cover the same rectangle. `Enter`/`Space` activate
+/// the focused key; every key also has its own shortcut, attached in `shortcuts`.
+priv fn cell(
+    mut v: ui.View<Msg>,
+    key: str,
+    label: str,
+    move msg: Msg,
+    fg: ui.Color,
+    lit: bool,
+    primary: bool,
+) {
+    let bg = if primary { if lit { c_lit_primary() } else { c_primary() } } else if lit { c_lit() } else { c_panel() }
+    let edge = if primary { if lit { c_lit_primary() } else { c_primary_hover() } } else if lit { c_accent() } else { c_edge() }
+    let st = v.style(ui.Style {
+        bg: .Some(bg),
+        hover_bg: .Some(if primary { c_primary_hover() } else { c_hover() }),
+        pressed_bg: .Some(if primary { c_primary_hover() } else { c_hover() }),
+        border: .Some(edge),
+        border_w: 1.0,
+        radius: 8.0,
+        color: .Some(fg),
+        font: ui.Font.aligned(18.0, ui.FACE_MEDIUM, .Center),
+    })
+    // `button_box` draws its label centred in the assigned box, so the text follows the font.
+    v.button_box(key, label, .Fill, .Fixed { pt: 56.0 }, st, move msg)
+}
+
+/// Draws the window from state. `draw` must be repeatable: the engine may rebuild a frame several
+/// times, so it reads state and allocates its own buffers, never mutating anything.
+priv fn draw(s: State, mut v: ui.View<Msg>) {
+    // Format both lines here, from the model: the arithmetic stays in `calc.blood`.
+    let shown = std.bytes.Bytes.new()
+    calculator.line(s.calc, mut shown)
+    let expr = std.bytes.Bytes.new()
+    calculator.pending_into(s.calc, mut expr)
+    let value: str = shown.to_str() ?? "error"
+    let pending: str = expr.to_str() ?? ""
+
+    let lit = s.flash_key != 0
+
+    let root = v.style(ui.Style { bg: .Some(c_bg()), pad: ui.Insets.all(20.0) })
+    v.col("root", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center, style: root }) { mut v =>
+        // Fixed width: the four columns measure the same, and the keypad never reflows.
+        v.col("panel", ui.Box { w: .Fixed { pt: 340.0 }, h: .Hug, gap: 10.0 }) { mut v =>
+            // Display: the pending expression on the left, the value right-aligned.
+            let disp = v.style(ui.Style {
+                bg: .Some(c_display()),
+                border: .Some(c_edge_hot()),
+                border_w: 1.0,
+                radius: 8.0,
+                pad: ui.Insets.xy(14.0, 12.0),
+            })
+            v.row("display", ui.Box { w: .Fill, style: disp, align: .Center, gap: 8.0 }) { mut v =>
+                let muted = v.style(ui.Style {
+                    color: .Some(c_muted()),
+                    font: ui.Font.aligned(14.0, ui.FACE_REGULAR, .Left),
+                })
+                v.text("expr", pending, muted)
+                let big = v.style(ui.Style {
+                    color: .Some(c_text()),
+                    font: ui.Font.aligned(38.0, ui.FACE_SEMIBOLD, .Right),
+                })
+                v.text_box("value", value, .Fill, .Hug, big)
+            }
+            // Keypad: AC C ⌫ ÷ / 7-9 × / 4-6 − / 1-3 + / ± 0 . =
+            v.row("r1", ui.Box { gap: 8.0 }) { mut v =>
+                cell(mut v, "ac", "AC", .Clear, c_danger(), lit && s.flash_key == K_AC, false)
+                cell(mut v, "ce", "C", .ClearEntry, c_danger(), lit && s.flash_key == K_CE, false)
+                cell(mut v, "back", "<", .Back, c_muted(), lit && s.flash_key == K_BACK, false)
+                cell(mut v, "div", "/", .Op(.Div), c_accent(), lit && s.flash_key == K_DIV, false)
+            }
+            v.row("r2", ui.Box { gap: 8.0 }) { mut v =>
+                cell(mut v, "7", "7", .Digit(7), c_text(), lit && s.flash_key == K_7, false)
+                cell(mut v, "8", "8", .Digit(8), c_text(), lit && s.flash_key == K_8, false)
+                cell(mut v, "9", "9", .Digit(9), c_text(), lit && s.flash_key == K_9, false)
+                cell(mut v, "mul", "*", .Op(.Mul), c_accent(), lit && s.flash_key == K_MUL, false)
+            }
+            v.row("r3", ui.Box { gap: 8.0 }) { mut v =>
+                cell(mut v, "4", "4", .Digit(4), c_text(), lit && s.flash_key == K_4, false)
+                cell(mut v, "5", "5", .Digit(5), c_text(), lit && s.flash_key == K_5, false)
+                cell(mut v, "6", "6", .Digit(6), c_text(), lit && s.flash_key == K_6, false)
+                cell(mut v, "sub", "-", .Op(.Sub), c_accent(), lit && s.flash_key == K_SUB, false)
+            }
+            v.row("r4", ui.Box { gap: 8.0 }) { mut v =>
+                cell(mut v, "1", "1", .Digit(1), c_text(), lit && s.flash_key == K_1, false)
+                cell(mut v, "2", "2", .Digit(2), c_text(), lit && s.flash_key == K_2, false)
+                cell(mut v, "3", "3", .Digit(3), c_text(), lit && s.flash_key == K_3, false)
+                cell(mut v, "add", "+", .Op(.Add), c_accent(), lit && s.flash_key == K_ADD, false)
+            }
+            v.row("r5", ui.Box { gap: 8.0 }) { mut v =>
+                cell(mut v, "sign", "+/-", .Sign, c_muted(), lit && s.flash_key == K_SIGN, false)
+                cell(mut v, "0", "0", .Digit(0), c_text(), lit && s.flash_key == K_0, false)
+                cell(mut v, "point", ".", .Point, c_text(), lit && s.flash_key == K_POINT, false)
+                cell(mut v, "eq", "=", .Eq, ui.Color.srgb(0xff, 0xff, 0xff, 1.0), lit && s.flash_key == K_EQ, true)
+            }
+        }
+    }
+    // Shortcuts. They hang off the root node, so they fire wherever focus is.
+    v.key(ui.KeyIn.Char { ch: '0' }, ui.Mods {}, .Digit(0))
+    v.key(ui.KeyIn.Char { ch: '1' }, ui.Mods {}, .Digit(1))
+    v.key(ui.KeyIn.Char { ch: '2' }, ui.Mods {}, .Digit(2))
+    v.key(ui.KeyIn.Char { ch: '3' }, ui.Mods {}, .Digit(3))
+    v.key(ui.KeyIn.Char { ch: '4' }, ui.Mods {}, .Digit(4))
+    v.key(ui.KeyIn.Char { ch: '5' }, ui.Mods {}, .Digit(5))
+    v.key(ui.KeyIn.Char { ch: '6' }, ui.Mods {}, .Digit(6))
+    v.key(ui.KeyIn.Char { ch: '7' }, ui.Mods {}, .Digit(7))
+    v.key(ui.KeyIn.Char { ch: '8' }, ui.Mods {}, .Digit(8))
+    v.key(ui.KeyIn.Char { ch: '9' }, ui.Mods {}, .Digit(9))
+    v.key(ui.KeyIn.Char { ch: '.' }, ui.Mods {}, .Point)
+    v.key(ui.KeyIn.Char { ch: ',' }, ui.Mods {}, .Point)
+    v.key(ui.KeyIn.Char { ch: '+' }, ui.Mods {}, .Op(.Add))
+    v.key(ui.KeyIn.Char { ch: '-' }, ui.Mods {}, .Op(.Sub))
+    v.key(ui.KeyIn.Char { ch: '*' }, ui.Mods {}, .Op(.Mul))
+    v.key(ui.KeyIn.Char { ch: '/' }, ui.Mods {}, .Op(.Div))
+    v.key(ui.KeyIn.Char { ch: '%' }, ui.Mods {}, .Percent)
+    v.key(ui.KeyIn.Enter, ui.Mods {}, .Eq)
+    v.key(ui.KeyIn.Escape, ui.Mods {}, .Clear)
+    v.key(ui.KeyIn.Backspace, ui.Mods {}, .Back)
+}
+
+/// Which keypad cell a message belongs to, so the view can light it up.
+priv fn msg_key(move msg: Msg) -> u8 {
+    match msg {
+        .Digit(7) => K_7
+        .Digit(8) => K_8
+        .Digit(9) => K_9
+        .Digit(4) => K_4
+        .Digit(5) => K_5
+        .Digit(6) => K_6
+        .Digit(1) => K_1
+        .Digit(2) => K_2
+        .Digit(3) => K_3
+        .Digit(0) => K_0
+        .Digit(_) => 0
+        .Op(.Div) => K_DIV
+        .Op(.Mul) => K_MUL
+        .Op(.Sub) => K_SUB
+        .Op(.Add) => K_ADD
+        .Point => K_POINT
+        .Eq => K_EQ
+        .Clear => K_AC
+        .ClearEntry => K_CE
+        .Back => K_BACK
+        .Sign => K_SIGN
+        .Percent => 0
+        .FlashEnd => 0
+    }
+}
+
+/// The only mutation point: applies the message to the calculator, lights its key and schedules
+/// the end of the flash. The timer is a message, so the state never stores wall-clock time.
+priv fn apply(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    match msg {
+        .FlashEnd => s.flash_key = 0
+        _ => {
+            s.flash_key = msg_key(msg)
+            match move msg {
+                .Digit(d) => calculator.press_digit(mut s.calc, d)
+                .Point => calculator.press_point(mut s.calc)
+                .Op(op) => calculator.press_op(mut s.calc, move op)
+                .Eq => calculator.press_equals(mut s.calc)
+                .Clear => calculator.clear(mut s.calc)
+                .ClearEntry => calculator.clear_entry(mut s.calc)
+                .Back => calculator.backspace(mut s.calc)
+                .Sign => calculator.negate(mut s.calc)
+                .Percent => calculator.percent(mut s.calc)
+                .FlashEnd => {}
+            }
+            cmds.after(std.time.millis(FLASH_MS), .FlashEnd)
+        }
+    }
+    move cmds
+}
+
+/// Startup: opens the window and runs the loop. Returns `0` on a clean close, `2` when the window
+/// could not be opened (no GPU or no renderer), which is what `ui.run` reports.
+pub fn main() -> u8 {
+    provide { ui.WindowHost } {
+        ui.run(
+            "Calculator",
+            380.0,
+            460.0,
+            State { calc: calculator.Calc.new() },
+            draw,
+            apply,
+        )
+    }
+}

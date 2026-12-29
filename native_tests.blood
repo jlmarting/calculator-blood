@@ -1,0 +1,89 @@
+/// Tests for the native window front end: the same messages, the same arithmetic.
+///
+/// Didactic: none of these need a GPU. `calc.blood` is pure, `apply` is pure apart from the flash
+/// field, and the two view tests run in `ui.Scene` with `FakeShell` and `OutlineText` standing in
+/// for the window and the fonts.
+namespace calculator.native
+
+/// A fresh window state.
+priv fn fresh() -> State { State { calc: calculator.Calc.new() } }
+
+/// What the display would show, formatted by the same `calc` code the window uses.
+priv fn shown(s: State) -> str {
+    let b = std.bytes.Bytes.new()
+    calculator.line(s.calc, mut b)
+    b.to_str() ?? "error"
+}
+
+/// Sends one message with no effects wired up.
+priv fn send(mut s: State, move msg: Msg) -> str {
+    let cmds = apply(mut s, move msg, ui.Cmds.new<Msg>())
+    let _ = cmds
+    shown(s)
+}
+
+test "2 + 3 = 5" {
+    let s = fresh()
+    let _ = send(mut s, .Digit(2))
+    let _ = send(mut s, .Op(.Add))
+    let _ = send(mut s, .Digit(3))
+    assert send(mut s, .Eq) == "5"
+}
+
+test "12.5 * 4 = 50" {
+    let s = fresh()
+    for msg in [Msg.Digit(1), Msg.Digit(2), Msg.Point, Msg.Digit(5), Msg.Op(.Mul), Msg.Digit(4)] {
+        let _ = send(mut s, msg)
+    }
+    assert send(mut s, .Eq) == "50"
+}
+
+test "7 / 0 shows error" {
+    let s = fresh()
+    for msg in [Msg.Digit(7), Msg.Op(.Div), Msg.Digit(0)] {
+        let _ = send(mut s, msg)
+    }
+    assert send(mut s, .Eq) == "error"
+}
+
+test "a pressed key lights up and the timer clears it" {
+    let s = fresh()
+    let cmds = apply(mut s, .Digit(9), ui.Cmds.new<Msg>())
+    // One effect is queued: the `after` that ends the flash.
+    assert cmds.len() == 1
+    assert s.flash_key == K_9
+    let cmds2 = apply(mut s, .FlashEnd, ui.Cmds.new<Msg>())
+    let _ = cmds2
+    assert s.flash_key == 0
+}
+
+test "the keypad key 7 sends a digit through the view tree" {
+    let s = fresh()
+    let w = ui.Scene.open<Msg>(64, 380.0, 460.0)
+    let sh = ui.FakeShell {}
+    let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw)
+    let seven = ui.key("root").child("panel").child("r2").child("7")
+    w.input_with(mut s, .Activate { id: seven }, draw, apply)
+    assert shown(s) == "7"
+}
+
+test "typing 2+3 with the keyboard computes on Enter" {
+    let s = fresh()
+    let w = ui.Scene.open<Msg>(64, 380.0, 460.0)
+    let sh = ui.FakeShell {}
+    let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw)
+    let keys: [u32; 3] = ['2', '+', '3']
+    for ch in keys {
+        w.input_with(mut s, .Key { key: ui.KeyIn.Char { ch }, mods: ui.Mods {} }, draw, apply)
+    }
+    w.input_with(mut s, .Key { key: ui.KeyIn.Enter, mods: ui.Mods {} }, draw, apply)
+    assert shown(s) == "5"
+}
+
+test "Escape clears and Backspace deletes a digit" {
+    let s = fresh()
+    let _ = send(mut s, .Digit(4))
+    let _ = send(mut s, .Digit(2))
+    assert send(mut s, .Back) == "4"
+    assert send(mut s, .Clear) == "0"
+}
